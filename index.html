@@ -1725,9 +1725,10 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="field"><label>Start time</label><input id="ev-start" type="time"></div>
       <div class="field"><label>End time</label><input id="ev-end" type="time"></div>
       <div class="field"><label>Repeats</label>
-        <select id="ev-repeat" onchange="evRepeatChanged()"><option value="">Doesn't repeat</option><option value="daily">Every day</option><option value="weekly">Every week on…</option><option value="monthly">Every month on this date</option></select></div>
+        <select id="ev-repeat" onchange="evRepeatChanged()"><option value="">Doesn't repeat</option><option value="daily">Every day</option><option value="weekly">Every week on…</option><option value="monthly">Every month on this date</option><option value="monthly_nth">Every month on a weekday (e.g. 2nd Tuesday)</option></select></div>
       <div class="field" id="ev-repeat-until-wrap"><label>Repeat ends on <span style="font-weight:400;color:var(--ink-3);">(blank = no end)</span></label><input id="ev-repeat-until" type="date"></div>
       <div class="field span2" id="ev-repeat-days-wrap"><label>Repeat on</label><div class="d2d-checks" id="ev-repeat-days"></div></div>
+      <div class="field span2" id="ev-repeat-nth-wrap" style="display:none;"><label>Repeat every month on the</label><div style="display:flex;gap:8px;"><select id="ev-repeat-nth" style="flex:1;"><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="-1">Last</option></select><select id="ev-repeat-nth-dow" style="flex:2;"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></div></div>
       <div class="field"><label>With / Attendees</label><input id="ev-with" placeholder="e.g. Sarah Johnson, Charlie"></div>
       <div class="field"><label>Location</label><input id="ev-location" placeholder="e.g. 123 King St, Zoom, Phone call"></div>
       <div class="field">
@@ -3301,9 +3302,21 @@ function calEventOn(e,ds){
     if(e.repeat==='daily')return true;
     if(e.repeat==='weekly'&&(days.length?days:[startDow]).includes(d.getDay()))return true;
     if(e.repeat==='monthly'&&d.getDate()===startDom)return true;
+    if(e.repeat==='monthly_nth'){const nd=evNthDefault(start);const n=days.length===2?days[0]:nd[0],dow=days.length===2?days[1]:nd[1];if(evIsNthWeekday(d,n,dow))return true;}
   }
   return false;
 }
+const EV_NTH=['','1st','2nd','3rd','4th'];
+const EV_DAY_FULL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+// Is date d the nth (1-4, or -1 = last) given weekday of its month?
+function evIsNthWeekday(d,n,dow){
+  if(d.getDay()!==dow)return false;
+  if(n===-1){const dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return d.getDate()+7>dim;}
+  return Math.ceil(d.getDate()/7)===n;
+}
+// Default "nth weekday" for a start date, e.g. Dec 9 2026 -> [2,3] (2nd Wednesday); a 5th week becomes "last"
+function evNthDefault(ds){const d=new Date(ds+'T12:00:00');const n=Math.ceil(d.getDate()/7);return[n>4?-1:n,d.getDay()];}
+function evNthLabel(e){const p=String(e.repeat_days||'').split(',').filter(x=>x!=='').map(Number);const[n,dow]=p.length===2?p:evNthDefault(e.event_date);return`Every month on the ${n===-1?'last':EV_NTH[n]} ${EV_DAY_FULL[dow]}`;}
 function calEventDayLabel(e,ds){
   if(e.repeat||!e.end_date||e.end_date<=e.event_date)return '';
   const n=calDaysBetween(e.event_date,ds)+1,t=calDaysBetween(e.event_date,e.end_date)+1;
@@ -3322,6 +3335,8 @@ function evRepeatChanged(){
   const r=document.getElementById('ev-repeat').value;
   document.getElementById('ev-repeat-until-wrap').style.display=r?'':'none';
   document.getElementById('ev-repeat-days-wrap').style.display=r==='weekly'?'':'none';
+  document.getElementById('ev-repeat-nth-wrap').style.display=r==='monthly_nth'?'':'none';
+  if(r==='monthly_nth'&&!window._evNthSet){const ds=document.getElementById('ev-date').value;if(ds){const[n,dow]=evNthDefault(ds);document.getElementById('ev-repeat-nth').value=String(n);document.getElementById('ev-repeat-nth-dow').value=String(dow);}window._evNthSet=true;}
   if(r==='weekly'&&!document.querySelector('#ev-repeat-days input:checked')){const ds=document.getElementById('ev-date').value;if(ds){const cb=document.querySelector(`#ev-repeat-days input[value="${new Date(ds+'T12:00:00').getDay()}"]`);if(cb)cb.checked=true;}}
 }
 function evSetRepeatDays(list){document.getElementById('ev-repeat-days').innerHTML=EV_DAYS.map((d,i)=>`<label class="d2d-check"><input type="checkbox" value="${i}" ${list.includes(i)?'checked':''}> ${d}</label>`).join('');}
@@ -3337,7 +3352,10 @@ function evFillRepeat(e){
   document.getElementById('ev-end-date').value=e&&e.end_date||'';
   document.getElementById('ev-repeat').value=e&&e.repeat||'';
   document.getElementById('ev-repeat-until').value=e&&e.repeat_until||'';
-  evSetRepeatDays(String(e&&e.repeat_days||'').split(',').filter(x=>x!=='').map(Number));
+  const rd=String(e&&e.repeat_days||'').split(',').filter(x=>x!=='').map(Number);
+  window._evNthSet=false;
+  if(e&&e.repeat==='monthly_nth'){const[n,dow]=rd.length===2?rd:evNthDefault(e.event_date);document.getElementById('ev-repeat-nth').value=String(n);document.getElementById('ev-repeat-nth-dow').value=String(dow);window._evNthSet=true;evSetRepeatDays([]);}
+  else evSetRepeatDays(rd);
   evRepeatChanged();evDatesChanged();
 }
 function evTime12(t){if(!t)return'';const[h,m]=String(t).split(':').map(Number);return`${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`;}
@@ -3347,7 +3365,7 @@ function showEventDetail(id){
   const color=getEventColor(e.event_type);
   const when=[evFmtDate(e.event_date)+(e.end_date&&e.end_date>e.event_date&&!e.repeat?' – '+evFmtDate(e.end_date):''),e.start_time?evTime12(e.start_time)+(e.end_time?' – '+evTime12(e.end_time):''):'All day'].join(' · ');
   let rep='';
-  if(e.repeat){const days=String(e.repeat_days||'').split(',').filter(x=>x!=='').map(n=>EV_DAYS[+n]);rep=(e.repeat==='daily'?'Every day':e.repeat==='weekly'?'Every week on '+(days.length?days.join(', '):EV_DAYS[new Date(e.event_date+'T12:00:00').getDay()]):'Every month on day '+(+e.event_date.slice(8,10)))+(e.repeat_until?', until '+evFmtDate(e.repeat_until):', no end date');}
+  if(e.repeat){const days=String(e.repeat_days||'').split(',').filter(x=>x!=='').map(n=>EV_DAYS[+n]);rep=(e.repeat==='daily'?'Every day':e.repeat==='weekly'?'Every week on '+(days.length?days.join(', '):EV_DAYS[new Date(e.event_date+'T12:00:00').getDay()]):e.repeat==='monthly_nth'?evNthLabel(e):'Every month on day '+(+e.event_date.slice(8,10)))+(e.repeat_until?', until '+evFmtDate(e.repeat_until):', no end date');}
   const lead=e.lead_id?allLeads.find(l=>l.id===e.lead_id):null;
   const conn=e.connection_id?allConnections.find(c=>c.id===e.connection_id):null;
   const row=(lbl,val)=>val?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`:'';
@@ -6352,7 +6370,7 @@ async function saveEvent(){
     ...(eventsHasRepeatCols?(()=>{
       const end=document.getElementById('ev-end-date').value;const r=document.getElementById('ev-repeat').value;
       const days=[...document.querySelectorAll('#ev-repeat-days input:checked')].map(i=>i.value).join(',');
-      return{end_date:end&&end>date?end:null,repeat:r||null,repeat_days:r==='weekly'?(days||String(new Date(date+'T12:00:00').getDay())):null,repeat_until:r?(document.getElementById('ev-repeat-until').value||null):null};
+      return{end_date:end&&end>date?end:null,repeat:r||null,repeat_days:r==='weekly'?(days||String(new Date(date+'T12:00:00').getDay())):r==='monthly_nth'?(document.getElementById('ev-repeat-nth').value+','+document.getElementById('ev-repeat-nth-dow').value):null,repeat_until:r?(document.getElementById('ev-repeat-until').value||null):null};
     })():{}),
     updated_at:new Date().toISOString()
   };
