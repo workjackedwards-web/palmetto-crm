@@ -2750,7 +2750,7 @@ function renderD2DSession(){
     if(e.status==='Booked'&&e.sched_date)det.push('Job '+d2dFmtDate(e.sched_date)+(e.sched_time?' at '+e.sched_time:''));
     return`<div class="d2d-entry" data-entry-id="${e.id}" onclick="openD2DEntry('${e.id}')">
       <div style="flex:1;min-width:0;">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span style="font-weight:600;font-size:14px;">${esc(e.address)}</span>${d2dBadge(e.status)}${live!==e.status?`<span style="font-size:11px;color:var(--ink-3);">now</span>${d2dBadge(live)}`:''}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span style="font-weight:600;font-size:14px;">${esc(e.address)}</span>${d2dBadge(e.status)}${live!==e.status?`<span style="font-size:11px;color:var(--ink-3);">now</span>${d2dBadge(live)}`:''}${e.lat==null?`<span class="badge" title="This address couldn't be found, so it isn't on the territory map. Tap to fix the address." style="background:#fef3c7;color:#92400e;">⚠️ Not on map — check address</span>`:''}</div>
         <div style="font-size:12px;color:var(--ink-3);margin-top:3px;">${[name,e.phone,e.neighborhood,e.knocked_by?'Knocked by '+d2dList(e.knocked_by).join(' & '):''].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div>
         ${det.length?`<div style="font-size:12px;color:var(--ink-2);margin-top:4px;">${det.map(esc).join(' · ')}</div>`:''}
         ${e.notes?`<div style="font-size:12px;color:var(--ink-2);margin-top:4px;">${esc(e.notes)}</div>`:''}
@@ -3017,6 +3017,7 @@ async function saveD2DEntry(){
     const saved=data[0];const i=allD2DEntries.findIndex(e=>e.id===saved.id);if(i>-1)allD2DEntries[i]=saved;else allD2DEntries.unshift(saved);
     closeModal('d2d-entry');renderD2D();
     try{if(typeof renderLeads==='function')renderLeads();renderDashboard();}catch(e){}
+    if(saved.lat==null)setTimeout(()=>alert(`Door saved, but this address couldn't be found on the map:\n\n${address}\n\nIt won't show on the territory map. Open the door and fix the address (house number, street type like St/Rd/Ave, and city). Picking one of the suggested addresses while typing avoids this.`),50);
   }catch(e){err.textContent='Save failed: '+e.message;}
   btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i> Save door';
 }
@@ -6698,6 +6699,27 @@ function openAddLeadForCustomer(c){
 
 // ── Address autocomplete ────────────────────────────────────────────────────
 let addrDebounceTimer=null;
+// Address suggestions as you type. Tries Google Places (New), which works from a web page; if that key isn't
+// enabled for it, falls back to a free OpenStreetMap search biased to Charleston.
+let _placesNewOff=false;
+async function addrFetchSuggestions(q){
+  if(!_placesNewOff){
+    try{
+      const r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':GOOGLE_API_KEY},
+        body:JSON.stringify({input:q,includedRegionCodes:['us'],locationBias:{circle:{center:{latitude:32.7765,longitude:-79.9311},radius:50000}}})});
+      if(r.ok){const d=await r.json();const out=(d.suggestions||[]).map(x=>x.placePrediction).filter(Boolean).map(p=>({main:p.structuredFormat?.mainText?.text||String(p.text?.text||'').split(',')[0],sub:p.structuredFormat?.secondaryText?.text||'',val:String(p.text?.text||'').replace(/, USA$/,'')})).filter(x=>x.val&&/^\d/.test(x.val)).slice(0,6);
+        if(out.length)return out;}
+      else{_placesNewOff=true;console.warn('Google Places (New) not available for this key, using OpenStreetMap suggestions');}
+    }catch(e){_placesNewOff=true;}
+  }
+  try{
+    const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=32.7765&lon=-79.9311&limit=8&lang=en`);if(!r.ok)return[];
+    const d=await r.json();
+    return(d.features||[]).map(f=>f.properties||{}).filter(p=>p.countrycode==='US'&&p.street).map(p=>{
+      const main=[p.housenumber,p.street].filter(Boolean).join(' ');const sub=[p.city||p.town||p.village||p.district,p.state,p.postcode].filter(Boolean).join(', ').replace(/South Carolina/,'SC');
+      return{main,sub,val:main+(sub?', '+sub:'')};}).filter((x,i,a)=>a.findIndex(y=>y.val===x.val)===i).slice(0,6);
+  }catch(e){return[];}
+}
 let addrActiveIndex=-1;
 
 async function addrAutocomplete(input, suggestionsId){
@@ -6725,17 +6747,8 @@ async function addrAutocomplete(input, suggestionsId){
   // Then: Google Places Autocomplete
   addrDebounceTimer=setTimeout(async()=>{
     try{
-      const resp=await fetch(`https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(q)}&types=address&components=country:us&key=${GOOGLE_API_KEY}`);
-      if(!resp.ok) return;
-      const data=await resp.json();
-      const preds=data.predictions||[];
+      const googleResults=await addrFetchSuggestions(q);
       const sid=suggestionsId;const iid=input.id;
-      const googleResults=preds.slice(0,6).map(p=>{
-        const desc=p.description||'';
-        const main=p.structured_formatting?.main_text||desc.split(',')[0];
-        const sub=p.structured_formatting?.secondary_text||desc.split(',').slice(1).join(',').trim();
-        return{main,sub,val:desc};
-      });
       const all=[...suggestions,...googleResults.filter(g=>!suggestions.find(s=>s.val===g.val))];
       if(!all.length){box.style.display='none';return;}
       box.innerHTML=all.slice(0,8).map(s=>`<div class="addr-suggestion" data-val="${s.val.replace(/"/g,'&quot;')}" onclick="selectAddr('${sid}','${iid}',this.dataset.val)"><div class="addr-main">${s.main}</div>${s.sub?`<div class="addr-sub">${s.sub}</div>`:''}</div>`).join('');
@@ -6804,6 +6817,15 @@ async function geocodeAddress(address){
     }
     console.warn('Google geocode no result:',data.status,address);
   }catch(e){console.warn('Geocode error:',e.message);}
+  // Backup: free OpenStreetMap lookup, only trusted when the house number matches what was typed
+  try{
+    const num=(String(address).trim().match(/^(\d+)/)||[])[1];
+    if(num){
+      const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(address)}&lat=32.7765&lon=-79.9311&limit=3&lang=en`);
+      if(r.ok){const d=await r.json();const f=(d.features||[]).find(f=>f.properties&&f.properties.countrycode==='US'&&String(f.properties.housenumber||'')===num);
+        if(f){const coords={lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};geocodeCache[address]=coords;return coords;}}
+    }
+  }catch(e){}
   return null;
 }
 
