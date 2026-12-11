@@ -6702,7 +6702,12 @@ let addrDebounceTimer=null;
 // Address suggestions as you type. Tries Google Places (New), which works from a web page; if that key isn't
 // enabled for it, falls back to a free OpenStreetMap search biased to Charleston.
 let _placesNewOff=false;
+const _addrSugCache={};
 async function addrFetchSuggestions(q){
+  const ck=q.toLowerCase();if(_addrSugCache[ck])return _addrSugCache[ck];
+  const res=await addrFetchSuggestionsLive(q);if(res.length)_addrSugCache[ck]=res;return res;
+}
+async function addrFetchSuggestionsLive(q){
   if(!_placesNewOff){
     try{
       const r=await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':GOOGLE_API_KEY},
@@ -6726,7 +6731,7 @@ async function addrAutocomplete(input, suggestionsId){
   const q=input.value.trim();
   const box=document.getElementById(suggestionsId);
   if(!box) return;
-  if(q.length<3){box.style.display='none';box.innerHTML='';return;}
+  if(q.length<4){box.style.display='none';box.innerHTML='';return;}
   clearTimeout(addrDebounceTimer);
 
   // First: search existing CRM addresses (instant)
@@ -6757,7 +6762,7 @@ async function addrAutocomplete(input, suggestionsId){
         if(!box.contains(e.target)&&e.target.id!==input.id){box.style.display='none';document.removeEventListener('click',closeAddr);}
       });
     }catch(e){console.warn('Places autocomplete error:',e);}
-  },400);
+  },600);
 }
 
 
@@ -6802,8 +6807,28 @@ const STATUS_COLORS={
 
 const GOOGLE_API_KEY='AIzaSyA3xo1EwyBqqvvPsrgjHwLKrdShMHww-Iw';
 
+let _osmLast=0;
+async function osmGeocode(address){
+  const wait=Math.max(0,_osmLast+1100-Date.now());_osmLast=Date.now()+wait;
+  if(wait)await new Promise(r=>setTimeout(r,wait));
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=jsonv2&addressdetails=1&countrycodes=us&limit=1&viewbox=-80.6,33.3,-79.4,32.3`);
+  if(!r.ok)return null;const d=await r.json();return d&&d[0]||null;
+}
+// Every address is looked up once and remembered on this device (found or not found), so opening the map
+// doesn't pay Google again. Addresses that weren't found are retried after 7 days, or right away if the address is edited.
+const GEO_STORE='ppp_geo_v1';let _geoStore=null;
+function geoKey(a){return String(a||'').toLowerCase().replace(/\s+/g,' ').replace(/\s*,\s*/g,',').trim();}
+function geoLoad(){if(_geoStore)return _geoStore;try{_geoStore=JSON.parse(localStorage.getItem(GEO_STORE)||'{}')||{};}catch(e){_geoStore={};}return _geoStore;}
+function geoRemember(address,coords){const st=geoLoad();st[geoKey(address)]=coords?{la:+coords.lat,ln:+coords.lng}:{fail:Date.now()};try{localStorage.setItem(GEO_STORE,JSON.stringify(st));}catch(e){}}
 async function geocodeAddress(address){
+  if(!address)return null;
   if(geocodeCache[address]) return geocodeCache[address];
+  {const hit=geoLoad()[geoKey(address)];
+   if(hit&&hit.la!=null){const c={lat:hit.la,lng:hit.ln};geocodeCache[address]=c;return c;}
+   if(hit&&hit.fail&&Date.now()-hit.fail<7*864e5)return null;}
+  const c=await geocodeLookup(address);geoRemember(address,c);return c;
+}
+async function geocodeLookup(address){
   try{
     const encoded=encodeURIComponent(address);
     const resp=await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encoded}&key=${GOOGLE_API_KEY}`);
@@ -6817,14 +6842,13 @@ async function geocodeAddress(address){
     }
     console.warn('Google geocode no result:',data.status,address);
   }catch(e){console.warn('Geocode error:',e.message);}
-  // Backup: free OpenStreetMap lookup, only trusted when the house number matches what was typed
+  // Backup: free OpenStreetMap (Nominatim) lookup, max 1 request a second per their rules.
+  // Trusted only when the house number matches what was typed, or, with no house number, when it finds the street itself.
   try{
-    const num=(String(address).trim().match(/^(\d+)/)||[])[1];
-    if(num){
-      const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(address)}&lat=32.7765&lon=-79.9311&limit=3&lang=en`);
-      if(r.ok){const d=await r.json();const f=(d.features||[]).find(f=>f.properties&&f.properties.countrycode==='US'&&String(f.properties.housenumber||'')===num);
-        if(f){const coords={lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};geocodeCache[address]=coords;return coords;}}
-    }
+    const num=(String(address).trim().match(/^(\d+)\b/)||[])[1]||'';
+    const f=await osmGeocode(address);
+    if(f){const okNum=num?String(f.address&&f.address.house_number||'')===num:(f.class==='highway'||f.category==='highway');
+      if(okNum){const coords={lat:+f.lat,lng:+f.lon};geocodeCache[address]=coords;return coords;}}
   }catch(e){}
   return null;
 }
@@ -7957,6 +7981,18 @@ function optimizeResearchRoute(businesses){
 // line actually captures the LAST declaration — including itself — which
 // made this recurse into itself forever and never draw anything. Merged
 // into one function so this can't happen again.)
+// Recurring contracts and research businesses: use the location saved on the record; look it up only once
+// (or when the address changes) and save it back so no other device has to look it up either.
+const _mapNoGeoCols={};
+async function mapCoordsFor(table,row){
+  if(row.lat!=null&&row.lng!=null&&(row.geo_address==null||geoKey(row.geo_address)===geoKey(row.address)))return{lat:+row.lat,lng:+row.lng};
+  const c=await geocodeAddress(row.address);
+  if(c&&!_mapNoGeoCols[table]){
+    row.lat=c.lat;row.lng=c.lng;row.geo_address=row.address;
+    try{const{error}=await sb.from(table).update({lat:c.lat,lng:c.lng,geo_address:row.address}).eq('id',row.id);if(error){_mapNoGeoCols[table]=true;console.warn('Run map_save_locations.sql to save '+table+' locations:',error.message);}}catch(e){}
+  }
+  return c;
+}
 async function renderMap(){
   initMap();
   mapMarkers.forEach(m=>leafletMap.removeLayer(m));
@@ -8002,8 +8038,7 @@ async function renderMap(){
   if(!recFilterEl||recFilterEl.checked){
     for(const rec of allRecurring.filter(r=>r.status==='Active'&&r.address)){
       let coords=null;
-      if(rec.lat&&rec.lng) coords={lat:rec.lat,lng:rec.lng};
-      else coords=await geocodeAddress(rec.address);
+      coords=await mapCoordsFor('recurring_contracts',rec);
       if(!coords) continue;
       const jlat=coords.lat+(Math.random()-0.5)*0.0003;
       const jlng=coords.lng+(Math.random()-0.5)*0.0003;
@@ -8022,7 +8057,7 @@ async function renderMap(){
 
   // Plot research businesses (gray/amber/green by status)
   for(const biz of allResearchBiz.filter(b=>b.address&&b.status!=='No Good')){
-    let coords=await geocodeAddress(biz.address);
+    let coords=await mapCoordsFor('research_businesses',biz);
     if(!coords) continue;
     const color=biz.status==='Visited'?'#d97706':biz.status==='Converted'?'#16a34a':'#94a3b8';
     const jlat=coords.lat+(Math.random()-0.5)*0.0003;
@@ -8035,7 +8070,6 @@ async function renderMap(){
     </div>`,{sticky:false});
     marker.addTo(leafletMap);
     mapMarkers.push(marker);
-    await new Promise(r=>setTimeout(r,200));
   }
 
   if(needsGeocode.length===0) return;
