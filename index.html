@@ -6816,7 +6816,7 @@ async function osmGeocode(address){
 }
 // Every address is looked up once and remembered on this device (found or not found), so opening the map
 // doesn't pay Google again. Addresses that weren't found are retried after 7 days, or right away if the address is edited.
-const GEO_STORE='ppp_geo_v1';let _geoStore=null;
+const GEO_STORE='ppp_geo_v2';let _geoStore=null;
 function geoKey(a){return String(a||'').toLowerCase().replace(/\s+/g,' ').replace(/\s*,\s*/g,',').trim();}
 function geoLoad(){if(_geoStore)return _geoStore;try{_geoStore=JSON.parse(localStorage.getItem(GEO_STORE)||'{}')||{};}catch(e){_geoStore={};}return _geoStore;}
 function geoRemember(address,coords){const st=geoLoad();st[geoKey(address)]=coords?{la:+coords.lat,ln:+coords.lng}:{fail:Date.now()};try{localStorage.setItem(GEO_STORE,JSON.stringify(st));}catch(e){}}
@@ -6834,7 +6834,9 @@ async function geocodeLookup(address){
     const resp=await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encoded}&key=${GOOGLE_API_KEY}`);
     if(!resp.ok) return null;
     const data=await resp.json();
-    if(data.status==='OK'&&data.results.length>0){
+    // A house address that Google can only place at the town or zip center (APPROXIMATE) is not trusted: that pin would be miles off.
+    const hasNum=/^\s*\d+/.test(String(address));
+    if(data.status==='OK'&&data.results.length>0&&!(hasNum&&data.results[0].geometry.location_type==='APPROXIMATE')){
       const loc=data.results[0].geometry.location;
       const coords={lat:loc.lat,lng:loc.lng};
       geocodeCache[address]=coords;
