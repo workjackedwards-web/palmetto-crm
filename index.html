@@ -3499,7 +3499,7 @@ function checkDesktopModeOnPhone(){
     if(!bar){
       bar=document.createElement('div');bar.id='desktop-mode-bar';
       bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30000;background:#a32d2d;color:#fff;font:600 28px/1.35 var(--font);padding:22px 26px calc(22px + env(safe-area-inset-top));padding-top:calc(22px + env(safe-area-inset-top));display:flex;gap:18px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);';
-      bar.innerHTML='<div style="flex:1;">This phone is getting the wide (desktop) layout. Screen '+screen.width+' · page '+window.innerWidth+' · '+(/CriOS/.test(navigator.userAgent)?'Chrome':/Safari/.test(navigator.userAgent)?'Safari':'other')+'. Screenshot this bar and send it to Claude.</div><button style="font:600 26px var(--font);background:#fff;color:#a32d2d;border:none;border-radius:12px;padding:12px 18px;" onclick="sessionStorage.setItem(\'ppp_dm_dismiss\',\'1\');this.parentElement.remove();">OK</button>';
+      bar.innerHTML='<div style="flex:1;">Your browser\'s page zoom is shrunk for this site, so the CRM can\'t fit your phone. Tap <b>aA</b> in the address bar, then tap the <b>big A</b> until it says <b>100%</b>. Your phone remembers it after that. <span style="opacity:.75;font-weight:400;">(screen '+screen.width+' · page '+window.innerWidth+')</span></div><button style="font:600 26px var(--font);background:#fff;color:#a32d2d;border:none;border-radius:12px;padding:12px 18px;" onclick="sessionStorage.setItem(\'ppp_dm_dismiss\',\'1\');this.parentElement.remove();">OK</button>';
       document.body.appendChild(bar);
     }
   }else if(bar&&!desktopLayout){bar.remove();}
