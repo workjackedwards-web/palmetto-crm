@@ -413,6 +413,29 @@ tbody tr:hover td{background:#faf9f6;}
   .nav-item span{font-size:8px;}
   .modal{padding:16px 12px;}
 }
+/* ── Phone fit (Dec 2026): size everything to the part of the screen you can actually see.
+   --vvh is set from the browser's visible area, so Safari/Chrome toolbars and the keyboard
+   never cover Save/Cancel buttons. Falls back to 100dvh if the script hasn't run. ── */
+@media(max-width:768px){
+  html,body{overflow-x:hidden;max-width:100%;}
+  #app,.shell{height:var(--vvh,100dvh)!important;}
+  .overlay{height:var(--vvh,100dvh)!important;top:var(--vvtop,0px)!important;}
+  .modal{max-height:calc(var(--vvh,100dvh) - 12px)!important;}
+  .content{overflow-x:auto;}
+  .page-content{max-width:100%;}
+  /* To-Do and Pipeline become readable stacked lists instead of a shrunken desktop board */
+  .ph-sec{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden;}
+  .ph-sec>summary,.ph-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;font-weight:700;font-size:15px;cursor:pointer;list-style:none;}
+  .ph-sec>summary::-webkit-details-marker{display:none;}
+  .ph-sec>summary .ph-count,.ph-sec-head .ph-count{font-size:12px;font-weight:600;color:var(--ink-3);background:#f0ede6;border-radius:20px;padding:2px 9px;}
+  .ph-sec-body{padding:0 12px 12px;}
+  .ph-sub{font-size:11px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;margin:10px 2px 6px;}
+  .ph-empty{font-size:12px;color:#aaa;padding:4px 2px 8px;}
+  .pipeline.ph-list{display:block!important;min-width:0!important;}
+}
+/* Reports viewer */
+.report-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;}
+@media(max-width:768px){.report-frame{height:calc(var(--vvh,100dvh) - 170px);}}
 </style>
 </head>
 <body>
@@ -470,6 +493,7 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="nav-item" data-page="comms" onclick="nav(this)"><i class="ti ti-message-dots"></i><span>All Communications</span><span id="comms-unmatched-badge" class="nav-badge" title="Messages not matched to any profile" style="display:none;"></span></div>
       <div class="nav-section">Reports</div>
       <div class="nav-item" data-page="analytics" onclick="nav(this)"><i class="ti ti-chart-bar"></i><span>Analytics</span></div>
+      <div class="nav-item" data-page="reports" onclick="nav(this)"><i class="ti ti-report-analytics"></i><span>Reports</span></div>
       <div class="nav-item" data-page="map" onclick="nav(this)"><i class="ti ti-map-2"></i><span>Territory Map</span></div>
       <div class="nav-item" data-page="research" onclick="nav(this)"><i class="ti ti-clipboard-list"></i><span>Research</span></div>
       <div class="nav-item" data-page="d2d" onclick="nav(this)"><i class="ti ti-door"></i><span>Door-to-Door</span></div>
@@ -1077,6 +1101,7 @@ tbody tr:hover td{background:#faf9f6;}
             <div class="modal-tab" onclick="switchSettingsTab('sources',this)">Lead Sources</div>
             <div class="modal-tab" onclick="switchSettingsTab('defaults',this)">Defaults</div>
             <div class="modal-tab" onclick="switchSettingsTab('quote',this)">Quote Pricing</div>
+            <div class="modal-tab" onclick="switchSettingsTab('alerts',this)">Alerts &amp; Reports</div>
           </div>
 
           <!-- Branding -->
@@ -1192,7 +1217,45 @@ tbody tr:hover td{background:#faf9f6;}
             </div>
           </div>
 
+          <!-- Alerts & Reports (saved in the database so Make can read it) -->
+          <div id="settings-alerts" style="display:none;">
+            <div class="record-section">
+              <div class="record-section-title">Who gets alerts and reports</div>
+              <p style="font-size:12px;color:var(--ink-3);margin-bottom:12px;">Add each founder's personal email, plus the business email. Cell numbers are used for instant text alerts once Quo is live. Saved to the database, not this device.</p>
+              <div id="alert-recipients-list"></div>
+              <button class="btn btn-sm" style="margin-top:6px;" onclick="addAlertRecipientRow()"><i class="ti ti-plus"></i> Add person or address</button>
+            </div>
+            <div class="record-section">
+              <div class="record-section-title">What notifies you</div>
+              <p style="font-size:12px;color:var(--ink-3);margin-bottom:12px;"><b>Instant</b> = email (and later a text) right away. <b>Report only</b> = shows up in the 7am daily report. <b>Off</b> = never. Leads and failures always go out, even overnight; everything else waits for 7am if it happens between 9pm and 7am.</p>
+              <div id="alert-prefs-list"></div>
+            </div>
+            <div class="record-section">
+              <div class="record-section-title">Report schedule</div>
+              <p style="font-size:13px;color:var(--ink-2);">Daily report: every day at 7:00am. Weekly performance report: Mondays at 7:00am. Both are emailed to everyone above with "Reports" checked, and saved under <b>Reports</b> in the sidebar.</p>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="alert-save-btn" onclick="saveAlertSettings()"><i class="ti ti-check"></i> Save alerts &amp; recipients</button>
+              <div id="set-alerts-saved" style="display:none;font-size:13px;color:var(--green-600);">✓ Saved</div>
+              <div id="set-alerts-err" style="display:none;font-size:13px;color:var(--red-600);"></div>
+            </div>
+          </div>
+
         </div>
+      </div>
+
+      <!-- REPORTS -->
+      <div id="pg-reports" class="page-content" style="display:none;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+          <select id="rep-kind" onchange="renderReports()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
+            <option value="">All reports</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
+          </select>
+          <button class="btn btn-sm" onclick="loadReports().then(renderReports)"><i class="ti ti-refresh"></i> Refresh</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Report</th><th>Period</th><th>Needs attention</th><th>Sent</th><th></th></tr></thead>
+          <tbody id="reports-body"></tbody>
+        </table></div>
       </div>
 
       <!-- EMBED -->
@@ -1208,6 +1271,15 @@ tbody tr:hover td{background:#faf9f6;}
     </div>
   </div>
 </div>
+</div>
+
+<!-- REPORT VIEWER MODAL -->
+<div class="overlay" id="modal-report">
+  <div class="modal" style="width:860px;">
+    <div class="modal-head"><h2 id="report-view-title">Report</h2><button class="btn btn-sm" onclick="closeModal('report')"><i class="ti ti-x"></i></button></div>
+    <iframe id="report-frame" class="report-frame" sandbox="" title="Report"></iframe>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('report')">Close</button></div>
+  </div>
 </div>
 
 <!-- ADD/EDIT LEAD MODAL -->
@@ -2557,6 +2629,29 @@ function renderTodos(){
       </div>
     </div>`;
   };
+  if(calIsPhone()){
+    // Phone: one section per founder, open tasks grouped by status, Done folded away
+    grid.innerHTML=TODO_ASSIGNEES.map(person=>{
+      const mine=allTodos.filter(t=>t.assignee===person);
+      const open=mine.filter(t=>t.status!=='Done');
+      const dueNow=open.filter(t=>t.due_date&&t.due_date<=today).length;
+      const groups=TODO_STATUSES.filter(s=>s!=='Done').map(status=>{
+        const items=sortTasks(mine.filter(t=>t.status===status));
+        return items.length?`<div class="ph-sub">${status} · ${items.length}</div>${items.map(cardHtml).join('')}`:'';
+      }).join('');
+      const done=sortTasks(mine.filter(t=>t.status==='Done'));
+      return `<details class="ph-sec" open>
+        <summary><span>${person}${dueNow?` <span style="font-size:12px;color:var(--red-600);font-weight:600;">· ${dueNow} due</span>`:''}</span><span class="ph-count">${open.length} open</span></summary>
+        <div class="ph-sec-body">
+          <button class="btn btn-sm" style="width:100%;justify-content:center;margin-bottom:6px;" onclick="openAddTodo('${person}','To Do')"><i class="ti ti-plus"></i> Add task for ${person}</button>
+          ${groups||'<div class="ph-empty">Nothing open.</div>'}
+          ${done.length?`<details><summary class="ph-sub" style="cursor:pointer;">Done · ${done.length} (tap to show)</summary>${done.map(cardHtml).join('')}</details>`:''}
+        </div>
+      </details>`;
+    }).join('');
+    updateTodoBadge();
+    return;
+  }
   grid.innerHTML=`<table style="width:100%;min-width:${100+TODO_STATUSES.length*210}px;border-collapse:separate;border-spacing:8px;table-layout:fixed;">
     <thead><tr>
       <th style="width:100px;"></th>
@@ -3381,7 +3476,22 @@ function showEventDetail(id){
   openModal('event-view');
 }
 // ── Phone: shrink any page that is wider than the screen so it fits; pinch to zoom in ──
-const FIT_SKIP={map:1,calendar:1,quotes:1};
+const FIT_SKIP={map:1,calendar:1,quotes:1,todos:1,pipeline:1,reports:1};
+// Phone fit: track the visible screen height (toolbars + keyboard) so pop-up Save buttons stay on screen.
+function setVisibleViewport(){
+  const v=window.visualViewport;
+  const h=v?v.height:window.innerHeight;
+  const root=document.documentElement.style;
+  root.setProperty('--vvh',Math.round(h)+'px');
+  root.setProperty('--vvtop',Math.round(v?v.offsetTop:0)+'px');
+}
+setVisibleViewport();
+if(window.visualViewport){window.visualViewport.addEventListener('resize',setVisibleViewport);window.visualViewport.addEventListener('scroll',setVisibleViewport);}
+window.addEventListener('resize',setVisibleViewport);
+window.addEventListener('orientationchange',()=>setTimeout(setVisibleViewport,300));
+// Re-draw the boards when the screen switches between phone and wide layouts
+let _wasPhone=null;
+window.addEventListener('resize',()=>{const p=calIsPhone();if(_wasPhone!==null&&p!==_wasPhone){try{renderTodos();renderPipeline();}catch(e){}}_wasPhone=p;});
 function labelTableCells(page){
   page.querySelectorAll('.table-wrap>table').forEach(t=>{
     const heads=[...t.querySelectorAll('thead th')].map(th=>th.textContent.trim());if(!heads.length)return;
@@ -3401,7 +3511,8 @@ function fitPageToScreen(){
   const box=page.parentElement;const cs=getComputedStyle(box);
   const avail=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
   const need=Math.max(page.scrollWidth,...[...page.querySelectorAll('table:not(.table-wrap>table),.pipeline')].map(t=>t.scrollWidth));
-  if(need>avail+2)page.style.zoom=Math.max(0.4,avail/need).toFixed(3);
+  // Never shrink a page below 80%: anything still too wide scrolls sideways inside its own box
+  if(need>avail+2)page.style.zoom=Math.max(0.8,avail/need).toFixed(3);
 }
 let _fitTimer=null;
 function queueFit(){clearTimeout(_fitTimer);_fitTimer=setTimeout(fitPageToScreen,60);}
@@ -4620,6 +4731,15 @@ function toggleLeadGroup(id){
 // ── Pipeline ───────────────────────────────────────────────────────────────
 function renderPipeline(){
   const stages=['Lead','Quoted','Booked','Completed','Lost'];
+  const board=document.getElementById('pipeline-board');
+  if(calIsPhone()){
+    // Phone: stages stacked top to bottom; Completed and Lost start folded
+    board.classList.add('ph-list');
+    board.innerHTML=stages.map(stage=>{const items=allLeads.filter(l=>l.status===stage);
+      return `<details class="ph-sec" ${['Completed','Lost'].includes(stage)?'':'open'}><summary><span>${stage}</span><span class="ph-count">${items.length}</span></summary><div class="ph-sec-body">${items.map(l=>`<div class="pipe-card" onclick="viewLead('${l.id}')"><div class="pipe-card-name">${l.first_name} ${l.last_name||''}</div><div class="pipe-card-detail">${l.service||''}</div><div class="pipe-card-detail">${l.quote?$m(l.quote):''}</div>${accountTag(l)}</div>`).join('')||'<div class="ph-empty">None.</div>'}</div></details>`;}).join('');
+    return;
+  }
+  board.classList.remove('ph-list');
   document.getElementById('pipeline-board').innerHTML=stages.map(stage=>{const items=allLeads.filter(l=>l.status===stage);return`<div class="pipe-col"><div class="pipe-head">${stage}<span class="pipe-count">${items.length}</span></div>${items.map(l=>`<div class="pipe-card" onclick="viewLead('${l.id}')"><div class="pipe-card-name">${l.first_name} ${l.last_name}</div><div class="pipe-card-detail">${l.service}</div><div class="pipe-card-detail">${l.quote?$m(l.quote):''}</div>${accountTag(l)}</div>`).join('')}</div>`;}).join('');
 }
 
@@ -5384,6 +5504,7 @@ function renderEmbed(){
 </div>
 <div class="row"><div class="full"><label>Additional notes</label><textarea id="pp-nt" placeholder="Tell us anything else about your property — square footage, special access, specific areas of concern..."></textarea></div></div>
 
+<p style="font-size:11px;color:#888;line-height:1.5;margin:10px 0 12px;">By submitting, you agree to receive calls and text messages from Palmetto Pressure Pros about your quote and service. Msg &amp; data rates may apply. Msg frequency varies. Reply STOP to opt out.</p>
 <button onclick="ppSubmit()">Request My Free Quote →</button>
 <div class="ok" id="pp-ok">✓ Thanks! We received your request and will be in touch within 24 hours.</div>
 </div>
@@ -5458,6 +5579,8 @@ async function ppSubmit(){
     created_at:new Date().toISOString()
   }]);
   if(error){alert('Submission failed. Please call us at (843) 608-0529.');return;}
+  // Tell Make a new lead arrived so the founders get an alert (Make re-checks the lead exists before alerting)
+  try{fetch('https://hook.us2.make.com/kwj9o622tpbd38xgpmmnifdicgaxwvwq',{method:'POST',mode:'no-cors',keepalive:true,body:new URLSearchParams({lead_id:leadId,source:'website_form'})}).catch(function(){});}catch(e){}
   // Upload any photos/videos
   const files=document.getElementById('pp-photos').files;
   if(files.length>0){
@@ -5477,7 +5600,7 @@ async function ppSubmit(){
 <\/script>`;}
 
 // ── Page titles update ─────────────────────────────────────────────────────
-Object.assign(pageTitles,{quotes:'Quote Builder',invoices:'Invoices',route:'Route Optimizer',followups:'Follow-ups',customers:'Customers',map:'Territory Map',recurring:'Recurring Jobs',research:'Research',accounts:'Accounts',settings:'Settings'});
+Object.assign(pageTitles,{todos:'To-Do',reports:'Reports',quotes:'Quote Builder',invoices:'Invoices',route:'Route Optimizer',followups:'Follow-ups',customers:'Customers',map:'Territory Map',recurring:'Recurring Jobs',research:'Research',accounts:'Accounts',settings:'Settings'});
 
 // ── Quote Builder ──────────────────────────────────────────────────────────
 const QUOTE_SERVICES = [
@@ -6303,6 +6426,7 @@ function nav(el){
   if(page==='settings'){initSettings();}
   if(page==='todos'){initTodos();}
   if(page==='dashboard'){renderDashboard();}
+  if(page==='reports'){loadReports().then(renderReports);}
 }
 // ── Events (calendar meetings) ─────────────────────────────────────────────
 function openAddEvent(dateStr,timeStr){
@@ -8811,7 +8935,7 @@ function getSettings(){return loadSettingsFromStorage();}
 function initSettings(){
   const settings=getSettings();
   document.querySelectorAll('.modal-tab[onclick*="switchSettingsTab"]').forEach((t,i)=>t.classList.toggle('active',i===0));
-  ['settings-branding','settings-team','settings-services','settings-sources','settings-defaults','settings-quote'].forEach((id,i)=>{
+  ['settings-branding','settings-team','settings-services','settings-sources','settings-defaults','settings-quote','settings-alerts'].forEach((id,i)=>{
     document.getElementById(id).style.display=i===0?'block':'none';
   });
   loadBrandingSettings(settings);
@@ -8825,9 +8949,10 @@ function initSettings(){
 function switchSettingsTab(tab,el){
   document.querySelectorAll('#settings-tabs .modal-tab').forEach(t=>t.classList.remove('active'));
   el.classList.add('active');
-  ['branding','team','services','sources','defaults','quote'].forEach(t=>{
+  ['branding','team','services','sources','defaults','quote','alerts'].forEach(t=>{
     document.getElementById('settings-'+t).style.display=t===tab?'block':'none';
   });
+  if(tab==='alerts')loadAlertSettings();
 }
 
 function saveSettings(section){
@@ -9096,6 +9221,131 @@ function applySettingsOnLoad(){
   const team=s.team||[];
   const idx=team.findIndex(m=>m.email===currentUser?.email);
   if(idx>-1){team[idx].lastSeen=new Date().toISOString();s.team=team;saveSettingsToStorage(s);}
+}
+
+// ── Alerts & Reports settings (stored in Supabase so Make can read them) ───
+const ALERT_EVENTS=[
+  {key:'new_website_lead',label:'New website lead',def:'instant'},
+  {key:'new_unknown_lead',label:'New lead from an unknown caller or texter (after Quo)',def:'instant'},
+  {key:'voicemail',label:'Voicemail or Sona call summary (after Quo)',def:'instant'},
+  {key:'text_failed',label:'Client replied STOP, or a text or quote failed to send',def:'instant'},
+  {key:'sync_error',label:'QuickBooks or any automation error',def:'instant'},
+  {key:'quote_opened',label:'Client opened a quote',def:'report'},
+  {key:'invoice_synced',label:'Invoice synced to QuickBooks',def:'report'},
+  {key:'texts_sent',label:'Automated texts sent',def:'report'},
+  {key:'gov_bid',label:'New government bid',def:'report'},
+  {key:'lead_agent',label:'Lead agent results',def:'report'},
+  {key:'photo_backup',label:'Photo backup failed',def:'instant'}
+];
+const _eh=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let _alertRemoved=[];
+function alertRecipientRow(r){
+  r=r||{};
+  return `<div class="alert-rcpt" data-id="${_eh(r.id||'')}" style="border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr;gap:6px;">
+    <input class="ar-name" placeholder="Name (e.g. Jack – personal)" value="${_eh(r.name||'')}" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);">
+    <input class="ar-email" type="email" placeholder="Email address" value="${_eh(r.email||'')}" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);">
+    <input class="ar-phone" type="tel" placeholder="Cell number for text alerts (optional)" value="${_eh(r.phone||'')}" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);">
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;">
+      <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="ar-alerts" ${r.gets_alerts===false?'':'checked'}> Alerts</label>
+      <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="ar-reports" ${r.gets_reports===false?'':'checked'}> Reports</label>
+      <div style="flex:1;"></div>
+      <button class="btn btn-sm btn-danger" onclick="removeAlertRecipientRow(this)"><i class="ti ti-trash"></i> Remove</button>
+    </div>
+  </div>`;
+}
+function addAlertRecipientRow(){
+  const list=document.getElementById('alert-recipients-list');
+  list.insertAdjacentHTML('beforeend',alertRecipientRow({}));
+  list.lastElementChild.querySelector('.ar-name').focus();
+}
+function removeAlertRecipientRow(btn){
+  const row=btn.closest('.alert-rcpt');
+  if(row.dataset.id)_alertRemoved.push(row.dataset.id);
+  row.remove();
+}
+async function loadAlertSettings(){
+  _alertRemoved=[];
+  const err=document.getElementById('set-alerts-err');err.style.display='none';
+  const list=document.getElementById('alert-recipients-list');
+  const prefsBox=document.getElementById('alert-prefs-list');
+  list.innerHTML='<div style="font-size:12px;color:var(--ink-3);">Loading…</div>';
+  const[{data:rc,error:e1},{data:pf,error:e2}]=await Promise.all([
+    sb.from('notify_recipients').select('*').order('created_at',{ascending:true}),
+    sb.from('notify_prefs').select('*')
+  ]);
+  if(e1||e2){
+    list.innerHTML='';
+    err.textContent='Could not load alert settings. Run alerts_reports_setup.sql in Supabase first. ('+((e1||e2).message||'')+')';
+    err.style.display='block';
+    return;
+  }
+  list.innerHTML=(rc||[]).map(alertRecipientRow).join('')||'<div class="ph-empty" style="color:var(--ink-3);font-size:12px;margin-bottom:6px;">No one yet. Add each founder\'s personal email and the business email.</div>';
+  const lv={};(pf||[]).forEach(p=>lv[p.event_key]=p.level);
+  prefsBox.innerHTML=ALERT_EVENTS.map(ev=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+    <div style="font-size:13px;min-width:0;">${ev.label}</div>
+    <select class="ap-level" data-key="${ev.key}" style="padding:6px 8px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);flex-shrink:0;">
+      ${[['instant','Instant'],['report','Report only'],['off','Off']].map(([v,t])=>`<option value="${v}" ${(lv[ev.key]||ev.def)===v?'selected':''}>${t}</option>`).join('')}
+    </select></div>`).join('');
+}
+async function saveAlertSettings(){
+  const err=document.getElementById('set-alerts-err');err.style.display='none';
+  const rows=[...document.querySelectorAll('#alert-recipients-list .alert-rcpt')];
+  const recipients=[];
+  for(const row of rows){
+    const name=row.querySelector('.ar-name').value.trim();
+    const email=row.querySelector('.ar-email').value.trim();
+    const phoneRaw=row.querySelector('.ar-phone').value.trim();
+    if(!name&&!email&&!phoneRaw)continue;
+    if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){err.textContent='Check the email address for '+(name||'a row')+'.';err.style.display='block';return;}
+    if(!email&&!phoneRaw){err.textContent='Add an email or cell number for '+(name||'each row')+'.';err.style.display='block';return;}
+    const rec={name:name||email,email:email||null,phone:phoneRaw?fmtPhoneNum(phoneRaw):null,
+      gets_alerts:row.querySelector('.ar-alerts').checked,gets_reports:row.querySelector('.ar-reports').checked,active:true};
+    if(row.dataset.id)rec.id=row.dataset.id;
+    recipients.push(rec);
+  }
+  const prefs=[...document.querySelectorAll('#alert-prefs-list .ap-level')].map(s=>({event_key:s.dataset.key,level:s.value,updated_at:new Date().toISOString()}));
+  const btn=document.getElementById('alert-save-btn');btn.disabled=true;
+  try{
+    if(_alertRemoved.length){const{error}=await sb.from('notify_recipients').delete().in('id',_alertRemoved);if(error)throw error;}
+    const withId=recipients.filter(r=>r.id),noId=recipients.filter(r=>!r.id);
+    if(withId.length){const{error}=await sb.from('notify_recipients').upsert(withId,{onConflict:'id'});if(error)throw error;}
+    if(noId.length){const{error}=await sb.from('notify_recipients').insert(noId);if(error)throw error;}
+    if(prefs.length){const{error}=await sb.from('notify_prefs').upsert(prefs,{onConflict:'event_key'});if(error)throw error;}
+    await loadAlertSettings();
+    showSettingsSaved('alerts');
+  }catch(e){err.textContent='Save failed: '+(e.message||e);err.style.display='block';}
+  btn.disabled=false;
+}
+
+// ── Reports (written by Make every morning; read-only here) ────────────────
+let allReports=[];
+async function loadReports(){
+  const{data,error}=await sb.from('reports').select('id,kind,period_start,period_end,subject,attention_count,created_at').order('created_at',{ascending:false}).limit(200);
+  if(error){console.error('reports error:',error);allReports=[];window._reportsErr=error.message;return;}
+  window._reportsErr=null;allReports=data||[];
+}
+function renderReports(){
+  const body=document.getElementById('reports-body');if(!body)return;
+  const kind=document.getElementById('rep-kind').value;
+  const list=allReports.filter(r=>!kind||r.kind===kind);
+  const fmtD=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+  if(window._reportsErr){body.innerHTML=`<tr><td colspan="5" style="text-align:center;color:var(--red-600);padding:24px;">Reports aren't set up yet. Run alerts_reports_setup.sql in Supabase.</td></tr>`;return;}
+  body.innerHTML=list.length?list.map(r=>`<tr>
+    <td data-label="Report" style="font-weight:500;">${r.kind==='weekly'?'Weekly performance':'Daily report'}</td>
+    <td data-label="Period">${r.period_start===r.period_end||!r.period_end?fmtD(r.period_start):fmtD(r.period_start)+' – '+fmtD(r.period_end)}</td>
+    <td data-label="Needs attention">${r.attention_count?`<span class="badge badge-lost">${r.attention_count}</span>`:'<span class="badge badge-completed">All clear</span>'}</td>
+    <td data-label="Sent">${new Date(r.created_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td>
+    <td data-label=""><button class="btn btn-sm" onclick="viewReport('${r.id}')"><i class="ti ti-eye"></i> Open</button></td>
+  </tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--ink-3);padding:30px;">No reports yet. The first daily report arrives at 7:00am.</td></tr>';
+}
+async function viewReport(id){
+  const r=allReports.find(x=>x.id===id);
+  document.getElementById('report-view-title').textContent=r?(r.subject||'Report'):'Report';
+  const frame=document.getElementById('report-frame');
+  frame.srcdoc='<p style="font-family:sans-serif;color:#666;padding:20px;">Loading…</p>';
+  openModal('report');
+  const{data,error}=await sb.from('reports').select('html').eq('id',id).single();
+  frame.srcdoc=error?'<p style="font-family:sans-serif;color:#a32d2d;padding:20px;">Could not load this report.</p>':(data&&data.html)||'<p style="font-family:sans-serif;padding:20px;">This report is empty.</p>';
 }
 
 function copyEmbed(){navigator.clipboard.writeText(document.getElementById('embed-box').textContent).then(()=>{const btn=document.querySelector('[onclick="copyEmbed()"]');btn.innerHTML='<i class="ti ti-check"></i> Copied!';setTimeout(()=>{btn.innerHTML='<i class="ti ti-copy"></i> Copy code';},2000);});}
