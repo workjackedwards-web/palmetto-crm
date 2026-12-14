@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Palmetto Pressure Pros — CRM</title>
@@ -3489,6 +3489,23 @@ setVisibleViewport();
 if(window.visualViewport){window.visualViewport.addEventListener('resize',setVisibleViewport);window.visualViewport.addEventListener('scroll',setVisibleViewport);}
 window.addEventListener('resize',setVisibleViewport);
 window.addEventListener('orientationchange',()=>setTimeout(setVisibleViewport,300));
+// A phone showing the desktop version ("Request Desktop Website" is on) gets none of the phone layout.
+// Detect that and tell the user how to switch it off.
+function checkDesktopModeOnPhone(){
+  const phoneScreen=Math.min(screen.width,screen.height)<=500&&(navigator.maxTouchPoints||0)>0;
+  const desktopLayout=window.innerWidth>768;
+  let bar=document.getElementById('desktop-mode-bar');
+  if(phoneScreen&&desktopLayout&&!sessionStorage.getItem('ppp_dm_dismiss')){
+    if(!bar){
+      bar=document.createElement('div');bar.id='desktop-mode-bar';
+      bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30000;background:#a32d2d;color:#fff;font:600 28px/1.35 var(--font);padding:22px 26px calc(22px + env(safe-area-inset-top));padding-top:calc(22px + env(safe-area-inset-top));display:flex;gap:18px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);';
+      bar.innerHTML='<div style="flex:1;">This phone is getting the wide (desktop) layout. Screen '+screen.width+' · page '+window.innerWidth+' · '+(/CriOS/.test(navigator.userAgent)?'Chrome':/Safari/.test(navigator.userAgent)?'Safari':'other')+'. Screenshot this bar and send it to Claude.</div><button style="font:600 26px var(--font);background:#fff;color:#a32d2d;border:none;border-radius:12px;padding:12px 18px;" onclick="sessionStorage.setItem(\'ppp_dm_dismiss\',\'1\');this.parentElement.remove();">OK</button>';
+      document.body.appendChild(bar);
+    }
+  }else if(bar&&!desktopLayout){bar.remove();}
+}
+window.addEventListener('load',checkDesktopModeOnPhone);
+window.addEventListener('resize',checkDesktopModeOnPhone);
 // Re-draw the boards when the screen switches between phone and wide layouts
 let _wasPhone=null;
 window.addEventListener('resize',()=>{const p=calIsPhone();if(_wasPhone!==null&&p!==_wasPhone){try{renderTodos();renderPipeline();}catch(e){}}_wasPhone=p;});
