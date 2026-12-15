@@ -436,7 +436,7 @@ tbody tr:hover td{background:#faf9f6;}
 /* Reports viewer */
 .report-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;}
 @media(max-width:768px){.report-frame{height:calc(var(--vvh,100dvh) - 170px);}}
-#fin-service-boxes input,#fin-service-boxes select{box-sizing:border-box;width:100%;max-width:100%;}
+#fin-service-boxes input,#fin-service-boxes select,.disc-only input,.disc-only select{box-sizing:border-box;width:100%;max-width:100%;}
 </style>
 </head>
 <body>
@@ -801,7 +801,7 @@ tbody tr:hover td{background:#faf9f6;}
         <div class="grid2" style="margin-bottom:16px;">
           <div class="card" style="grid-column:1/-1;"><div class="card-title">Lead conversion by source</div><div id="source-chart"></div></div>
         </div>
-        <div class="card" style="margin-bottom:16px;"><div class="card-title">Price by service</div><div style="font-size:12px;color:var(--ink-3);margin:-4px 0 10px;">What each service actually sold for, one service at a time. Jobs with several services count only when each service's amount is entered in the job's financials.</div><div id="avg-chart"></div></div>
+        <div class="card" style="margin-bottom:16px;"><div class="card-title">Price by service</div><div style="font-size:12px;color:var(--ink-3);margin:-4px 0 10px;">What each service actually sold for after discounts, one service at a time (a job's discount is spread across its services). Jobs with several services count only when each service's amount is entered in the job's financials.</div><div id="avg-chart"></div></div>
         <div class="card"><div class="card-title">Customer lifetime value — top accounts</div><div id="clv-table"></div></div>
       </div>
 
@@ -1434,6 +1434,12 @@ tbody tr:hover td{background:#faf9f6;}
       <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">How much did you actually make on each service?</div>
       <div class="form-grid" id="fin-service-boxes"></div>
       <div class="form-grid" style="margin-top:4px;">
+        <div class="field span2 disc-only" style="border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;"><label>Discount applied</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+            <div style="flex:0 1 110px;"><div style="font-size:11px;color:var(--ink-3);">Type</div><select id="f-disc-type" onchange="calcProfit()"><option value="$">$ off</option><option value="%">% off</option></select></div>
+            <div style="flex:0 1 120px;"><div style="font-size:11px;color:var(--ink-3);">Amount</div><input id="f-disc-val" type="number" step="0.01" min="0" placeholder="0" oninput="calcProfit()"></div>
+            <div style="flex:1 1 180px;min-width:0;"><div style="font-size:11px;color:var(--ink-3);">Reason</div><input id="f-disc-why" placeholder="e.g. Neighbor deal, repeat customer, military"></div>
+          </div><div id="f-disc-note" style="font-size:12px;color:var(--red-600);margin-top:4px;"></div></div>
         <div class="field"><label>Tip ($)</label><input id="f-tip" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"><div style="font-size:11px;color:var(--ink-3);">Not counted as revenue.</div></div>
         <div class="field"><label>Materials cost ($)</label><input id="f-mat" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
         <div class="field"><label>Labor cost ($)</label><input id="f-lab" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
@@ -3292,6 +3298,8 @@ let has1b1=false,allIncidents=[],incidentsMissing=false;
 async function detect1b1(){
   try{const{error}=await sb.from('leads').select('lead_owner,quoted_by,quoted_at,review_received,redo_of,customer_tag_override').limit(1);has1b1=!error;}catch(e){has1b1=false;}
   try{const{error}=await sb.from('leads').select('redo_needed,redo_visits').limit(1);redoCols=!error;}catch(e){redoCols=false;}
+  try{const{error}=await sb.from('leads').select('discount_type,discount_value,discount_reason').limit(1);discCols=!error;}catch(e){discCols=false;}
+  document.querySelectorAll('.disc-only').forEach(el=>el.style.display=discCols?'':'none');
   document.querySelectorAll('.p1b1-only').forEach(el=>el.style.display=has1b1?'':'none');
   const ab=document.getElementById('assign-owners-btn');if(ab)ab.style.display=has1b1?'':'none';
   const fo=document.getElementById('f-owner');if(fo)fo.style.display=has1b1?'':'none';
@@ -3308,6 +3316,7 @@ function fill1b1LeadForm(lead){
   const note=document.getElementById('f-quoted-at-note');
   if(note)note.textContent=lead&&lead.quoted_at?`Quoted on ${fmtShortDate(lead.quoted_at)}. Left blank = the lead owner.`:'Quote date is set automatically the first time this lead is saved as Quoted. Left blank = the lead owner.';
   document.getElementById('f-review-received').checked=!!(lead&&lead.review_received);
+  if(discCols){document.getElementById('f-disc-type').value=lead&&lead.discount_type==='%'?'%':'$';document.getElementById('f-disc-val').value=lead&&lead.discount_value?lead.discount_value:'';document.getElementById('f-disc-why').value=lead&&lead.discount_reason||'';}
   let rv=[];try{rv=Array.isArray(lead&&lead.redo_visits)?lead.redo_visits:JSON.parse((lead&&lead.redo_visits)||'[]');}catch(e){rv=[];}
   document.getElementById('f-redo-needed').checked=!!(lead&&(lead.redo_needed||rv.length));
   document.getElementById('f-redo-list').innerHTML='';
@@ -3317,6 +3326,10 @@ function fill1b1LeadForm(lead){
   const inc=document.getElementById('f-incident-note');
   if(inc){const n=lead?allIncidents.filter(i=>i.lead_id===lead.id).length:0;inc.textContent=n?`${n} incident${n===1?'':'s'} logged for this job.`:'Property damage, injury, vehicle or equipment problem.';}
 }
+// Discounts on the final job
+let discCols=false;
+function jobDiscount(total,type,val){const v=+val||0;if(!v||!total)return 0;return Math.min(total,type==='%'?total*v/100:v);}
+function leadDiscount(l){let svc=0;try{svc=JSON.parse(l.job_line_items||'[]').reduce((x,li)=>x+(+li.actual_amount||0),0);}catch(e){svc=0;}return{svc,disc:jobDiscount(svc,l.discount_type,l.discount_value)};}
 // Return visits on the same job (redo rate)
 let redoCols=false;
 function redoToggle(){document.getElementById('f-redo-wrap').style.display=document.getElementById('f-redo-needed').checked?'':'none';}
@@ -3961,7 +3974,10 @@ function finUnitNote(i){
 function calcProfit(){
   let rev=0;
   (window._finServiceSource||[]).forEach((s,i)=>{rev+=(+document.getElementById('f-svc-amt-'+i)?.value||0);});
-  // Tips are not revenue: kept on the job and reported separately.
+  // Discount comes off the service total. Tips are not revenue: kept on the job and reported separately.
+  const svcTotal=rev;const disc=jobDiscount(svcTotal,document.getElementById('f-disc-type')?.value,document.getElementById('f-disc-val')?.value);
+  rev=Math.max(0,svcTotal-disc);
+  const dn=document.getElementById('f-disc-note');if(dn)dn.textContent=disc?`Services ${$m(svcTotal)} − discount ${$m(disc)} = revenue ${$m(rev)}`:'';
   const revField=document.getElementById('f-rev');
   if(revField) revField.value=rev||'';
   const r=rev;
@@ -4017,6 +4033,7 @@ async function saveLead(){
   if(has1b1){
     lead.lead_owner=d2dReadKnockers('f-owner-boxes')||null;
     lead.quoted_by=d2dReadKnockers('f-quotedby-boxes')||null;
+    if(finVisible&&discCols){const dv=+document.getElementById('f-disc-val').value||0;lead.discount_type=dv?document.getElementById('f-disc-type').value:null;lead.discount_value=dv||null;lead.discount_reason=dv?(document.getElementById('f-disc-why').value.trim()||null):null;}
     if(finVisible){lead.review_received=document.getElementById('f-review-received').checked;
       if(redoCols){const rv=document.getElementById('f-redo-needed').checked?readRedoRows():[];lead.redo_visits=rv;lead.redo_needed=rv.length>0||document.getElementById('f-redo-needed').checked;}}
   }
@@ -4076,7 +4093,7 @@ function viewLead(id){
   document.getElementById('view-tab-info').innerHTML=`
     <div class="record-section"><div class="record-section-title">Contact</div><div class="record-grid">
       <div class="record-field"><div class="lbl">Status</div>${badge(l.status)}</div>
-      ${has1b1?`<div class="record-field"><div class="lbl">Lead owner</div><div class="val">${esc(ownerLabel(l.lead_owner))}</div></div>`+(l.quoted_at?`<div class="record-field"><div class="lbl">Quoted</div><div class="val">${esc(fmtShortDate(l.quoted_at))} · ${esc(ownerLabel(l.quoted_by||l.lead_owner))}</div></div>`:'')+(l.status==='Completed'?`<div class="record-field"><div class="lbl">Review</div><div class="val">${l.review_received?'Review received':'No review yet'}${l.redo_needed?` · Came back ${(()=>{try{const v=Array.isArray(l.redo_visits)?l.redo_visits:JSON.parse(l.redo_visits||'[]');return v.length>1?v.length+' times':'once';}catch(e){return'once';}})()}`:''}</div></div>`:''):''}
+      ${has1b1?`<div class="record-field"><div class="lbl">Lead owner</div><div class="val">${esc(ownerLabel(l.lead_owner))}</div></div>`+(l.quoted_at?`<div class="record-field"><div class="lbl">Quoted</div><div class="val">${esc(fmtShortDate(l.quoted_at))} · ${esc(ownerLabel(l.quoted_by||l.lead_owner))}</div></div>`:'')+(l.status==='Completed'?`<div class="record-field"><div class="lbl">Review</div><div class="val">${l.discount_value?`${l.discount_type==='%'?l.discount_value+'% off':$m(l.discount_value)+' off'}${l.discount_reason?' ('+esc(l.discount_reason)+')':''} · `:''}${l.review_received?'Review received':'No review yet'}${l.redo_needed?` · Came back ${(()=>{try{const v=Array.isArray(l.redo_visits)?l.redo_visits:JSON.parse(l.redo_visits||'[]');return v.length>1?v.length+' times':'once';}catch(e){return'once';}})()}`:''}</div></div>`:''):''}
       <div class="record-field"><div class="lbl">Source</div><div class="val">${(()=>{const d=d2dDoorsForLeads([l.id])[0];return d?`${esc(l.source||'—')}<div><a class="d2d-link" onclick="openD2DFromProfile('${d.session_id}','${d.id}')">🚪 Linked to door-to-door</a></div>`:esc(l.source||'—');})()}</div></div>
       <div class="record-field"><div class="lbl">Property type</div><div class="val"><span style="font-size:12px;padding:2px 8px;border-radius:12px;font-weight:500;background:${l.property_type==='Commercial'?'#fef3c7':l.property_type==='Residential'?'var(--blue-light)':'var(--border)'};color:${l.property_type==='Commercial'?'#92400e':l.property_type==='Residential'?'var(--blue-600)':'var(--ink-3)'};">${l.property_type||'Residential'}</span></div></div>
       ${l.business_name?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">Business name</div><div class="val" style="font-weight:500;">${l.business_name}</div></div>`:''}
@@ -5683,9 +5700,10 @@ function renderAnalytics(){
   doneRev.forEach(l=>{
     let items=[];try{items=JSON.parse(l.job_line_items||'[]');}catch(e){items=[];}
     const withAmt=items.filter(li=>(+li.actual_amount||0)>0);
+    const dd=leadDiscount(l);const net=dd.svc&&dd.disc?(dd.svc-dd.disc)/dd.svc:1;
     const svcs=String(l.service||'').split(',').map(x=>x.trim()).filter(Boolean);
     const add=(name,amt,qty,unit)=>{const k=name||'Other';if(!svcV[k])svcV[k]={vals:[],per:[],unit:''};svcV[k].vals.push(amt);if((+qty||0)>0&&unit){svcV[k].per.push(amt/(+qty));svcV[k].unit=unit;}};
-    if(withAmt.length)withAmt.forEach(li=>add(li.service,+li.actual_amount,li.qty,li.unit));
+    if(withAmt.length)withAmt.forEach(li=>add(li.service,(+li.actual_amount)*net,li.qty,li.unit));
     else if(svcs.length<=1)add(svcs[0]||'Other',+l.revenue||0);
     else combined.push(l);
   });
@@ -6373,7 +6391,7 @@ async function saveQuoteToCRM(){
 
     // Also save the quote amount to the lead record
     const quoteLineItemsForLead=lineItems.map(li=>({service:li.name,qty:li.qty,unit:li.unit,quoted_amount:li.total,actual_amount:null}));
-    const updated={...lead,...(acct?{account_id:acct.id}:{}),...(ref?{referrer_id:ref.id}:{}),...(isNew?{service:lineItems.map(i=>i.name).join(', ')}:{}),quote:grandTotal,job_line_items:JSON.stringify(quoteLineItemsForLead),updated_at:new Date().toISOString()};
+    const updated={...lead,...(acct?{account_id:acct.id}:{}),...(ref?{referrer_id:ref.id}:{}),...(isNew?{service:lineItems.map(i=>i.name).join(', ')}:{}),quote:grandTotal,job_line_items:JSON.stringify(quoteLineItemsForLead),...(discCols&&discPct>0?{discount_type:'%',discount_value:discPct}:{}),updated_at:new Date().toISOString()};
     const saved=await upsertLead(updated);
     const idx=allLeads.findIndex(l=>l.id===leadId);
     if(idx>-1) allLeads[idx]=saved; else allLeads.unshift(saved);
