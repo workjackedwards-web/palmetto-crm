@@ -436,6 +436,7 @@ tbody tr:hover td{background:#faf9f6;}
 /* Reports viewer */
 .report-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;}
 @media(max-width:768px){.report-frame{height:calc(var(--vvh,100dvh) - 170px);}}
+#fin-service-boxes input,#fin-service-boxes select{box-sizing:border-box;width:100%;max-width:100%;}
 </style>
 </head>
 <body>
@@ -1433,7 +1434,7 @@ tbody tr:hover td{background:#faf9f6;}
       <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">How much did you actually make on each service?</div>
       <div class="form-grid" id="fin-service-boxes"></div>
       <div class="form-grid" style="margin-top:4px;">
-        <div class="field"><label>Tip ($)</label><input id="f-tip" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
+        <div class="field"><label>Tip ($)</label><input id="f-tip" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"><div style="font-size:11px;color:var(--ink-3);">Not counted as revenue.</div></div>
         <div class="field"><label>Materials cost ($)</label><input id="f-mat" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
         <div class="field"><label>Labor cost ($)</label><input id="f-lab" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
         <div class="field"><label>Other expenses ($)</label><input id="f-oth" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
@@ -1441,7 +1442,8 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="profit-preview" id="profit-preview"></div>
       <div class="form-grid p1b1-only" style="margin-top:10px;">
         <div class="field"><label>Review</label><label class="d2d-check"><input type="checkbox" id="f-review-received"> Client left a review</label></div>
-        <div class="field"><label>Redo of an earlier job?</label><select id="f-redo-of"><option value="">No, not a redo</option></select></div>
+        <div class="field span2"><label class="d2d-check"><input type="checkbox" id="f-redo-needed" onchange="redoToggle()"> We had to come back to fix or redo part of this job</label>
+          <div id="f-redo-wrap" style="display:none;margin-top:6px;"><div id="f-redo-list"></div><button type="button" class="btn btn-sm" onclick="redoAddRow()"><i class="ti ti-plus"></i> Add another return visit</button></div></div>
         <div class="field span2"><label>Any incident on this job?</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn btn-sm" onclick="openIncidentForLead()"><i class="ti ti-alert-triangle"></i> Log an incident</button><span id="f-incident-note" style="font-size:12px;color:var(--ink-3);">Property damage, injury, vehicle or equipment problem.</span></div></div>
       </div>
     </div>
@@ -3289,6 +3291,7 @@ function refreshAll(){
 let has1b1=false,allIncidents=[],incidentsMissing=false;
 async function detect1b1(){
   try{const{error}=await sb.from('leads').select('lead_owner,quoted_by,quoted_at,review_received,redo_of,customer_tag_override').limit(1);has1b1=!error;}catch(e){has1b1=false;}
+  try{const{error}=await sb.from('leads').select('redo_needed,redo_visits').limit(1);redoCols=!error;}catch(e){redoCols=false;}
   document.querySelectorAll('.p1b1-only').forEach(el=>el.style.display=has1b1?'':'none');
   const ab=document.getElementById('assign-owners-btn');if(ab)ab.style.display=has1b1?'':'none';
   const fo=document.getElementById('f-owner');if(fo)fo.style.display=has1b1?'':'none';
@@ -3305,13 +3308,22 @@ function fill1b1LeadForm(lead){
   const note=document.getElementById('f-quoted-at-note');
   if(note)note.textContent=lead&&lead.quoted_at?`Quoted on ${fmtShortDate(lead.quoted_at)}. Left blank = the lead owner.`:'Quote date is set automatically the first time this lead is saved as Quoted. Left blank = the lead owner.';
   document.getElementById('f-review-received').checked=!!(lead&&lead.review_received);
-  const rs=document.getElementById('f-redo-of');
-  const others=allLeads.filter(l=>l.status==='Completed'&&(!lead||l.id!==lead.id)).sort((a,b)=>String(b.job_date||'').localeCompare(String(a.job_date||'')));
-  rs.innerHTML='<option value="">No, not a redo</option>'+others.map(l=>`<option value="${l.id}">${esc(`${dispName(l)}`.trim()||'(no name)')} · ${esc(l.job_date||'no date')} · ${esc(String(l.address||'').slice(0,32))}</option>`).join('');
-  rs.value=lead&&lead.redo_of?lead.redo_of:'';
+  let rv=[];try{rv=Array.isArray(lead&&lead.redo_visits)?lead.redo_visits:JSON.parse((lead&&lead.redo_visits)||'[]');}catch(e){rv=[];}
+  document.getElementById('f-redo-needed').checked=!!(lead&&(lead.redo_needed||rv.length));
+  document.getElementById('f-redo-list').innerHTML='';
+  (rv.length?rv:[{}]).forEach(v=>redoAddRow(v));
+  redoToggle();
+  document.getElementById('f-redo-needed').closest('.field').style.display=redoCols?'':'none';
   const inc=document.getElementById('f-incident-note');
   if(inc){const n=lead?allIncidents.filter(i=>i.lead_id===lead.id).length:0;inc.textContent=n?`${n} incident${n===1?'':'s'} logged for this job.`:'Property damage, injury, vehicle or equipment problem.';}
 }
+// Return visits on the same job (redo rate)
+let redoCols=false;
+function redoToggle(){document.getElementById('f-redo-wrap').style.display=document.getElementById('f-redo-needed').checked?'':'none';}
+function redoAddRow(v){v=v||{};const d=document.createElement('div');d.className='redo-row';d.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;';
+  d.innerHTML=`<input type="date" class="redo-date" value="${esc(v.date||'')}" aria-label="Return visit date" style="flex:0 1 150px;"><input class="redo-why" value="${esc(v.reason||'')}" placeholder="What had to be fixed" aria-label="What had to be fixed" style="flex:1 1 180px;min-width:0;"><button type="button" class="btn btn-sm" aria-label="Remove" onclick="this.parentNode.remove()"><i class="ti ti-x"></i></button>`;
+  document.getElementById('f-redo-list').appendChild(d);}
+function readRedoRows(){return [...document.querySelectorAll('#f-redo-list .redo-row')].map(r=>({date:r.querySelector('.redo-date').value||null,reason:r.querySelector('.redo-why').value.trim()||null})).filter(v=>v.date||v.reason);}
 // Customers: New / Repeat / Recurring / Lapsed
 function customerAutoTag(c){
   const digits=String(c.phone||'').replace(/\D/g,'').slice(-10);
@@ -3898,9 +3910,20 @@ function renderCalendar(){
 }
 
 
-function renderFinServiceBoxes(){
+function finCapture(){
+  (window._finServiceSource||[]).forEach((s,i)=>{const g=id=>document.getElementById(id+i);
+    if(g('f-svc-amt-'))s.actual_amount=g('f-svc-amt-').value||null;
+    if(g('f-svc-qty-'))s.qty=g('f-svc-qty-').value||null;
+    if(g('f-svc-unit-'))s.unit=g('f-svc-unit-').value||null;
+    if(g('f-svc-name-'))s.service=g('f-svc-name-').value.trim();});
+}
+function finAddUpsell(){finCapture();(window._finServiceSource=window._finServiceSource||[]).push({service:'',qty:null,unit:null,quoted_amount:null,actual_amount:null,upsell:true});renderFinServiceBoxes(true);
+  const i=window._finServiceSource.length-1;setTimeout(()=>document.getElementById('f-svc-name-'+i)?.focus(),0);}
+function finRemove(i){finCapture();window._finServiceSource.splice(i,1);renderFinServiceBoxes(true);calcProfit();}
+function renderFinServiceBoxes(keep){
   const container=document.getElementById('fin-service-boxes');
   if(!container) return;
+  if(keep===true){renderFinBoxesFrom(window._finServiceSource||[]);return;}
   let items=[];
   try{items=JSON.parse(document.getElementById('f-line-items-json').value||'[]');}catch(e){items=[];}
   let source;
@@ -3911,24 +3934,41 @@ function renderFinServiceBoxes(){
     source=svcStr?svcStr.split(',').map(s=>s.trim()).filter(Boolean).map(s=>({service:s,qty:null,unit:null,quoted_amount:null,actual_amount:null})):[];
   }
   window._finServiceSource=source;
+  renderFinBoxesFrom(source);
+}
+function renderFinBoxesFrom(source){
+  const container=document.getElementById('fin-service-boxes');
+  const UNITS=[['unit','Qty'],['lin ft','Lin ft'],['sq ft','Sq ft']];
   container.innerHTML=source.length?source.map((s,i)=>`
-    <div class="field">
-      <label>${s.service}${s.qty?` <span style="font-weight:400;color:var(--ink-3);">(${s.qty}${s.unit?' '+s.unit:''})</span>`:''}</label>
-      <input id="f-svc-amt-${i}" type="number" step="0.01" placeholder="${s.quoted_amount?('Quoted $'+s.quoted_amount):'0.00'}" value="${s.actual_amount!=null&&s.actual_amount!==''?s.actual_amount:''}" oninput="calcProfit()">
+    <div class="field span2" style="border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;">
+      ${s.upsell?`<div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;"><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;background:var(--green-light);color:var(--green-600);">Add-on / upsell</span><div style="flex:1;"></div><button type="button" class="btn btn-sm" aria-label="Remove add-on" onclick="finRemove(${i})"><i class="ti ti-x"></i></button></div><input id="f-svc-name-${i}" list="fin-svc-list" value="${esc(s.service||'')}" placeholder="Service added on site, e.g. Gutter Cleaning" aria-label="Add-on service" style="margin-bottom:6px;">`:`<label>${esc(s.service)}</label>`}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="flex:1 1 110px;min-width:0;"><div style="font-size:11px;color:var(--ink-3);">Final price $</div><input id="f-svc-amt-${i}" type="number" step="0.01" placeholder="${s.quoted_amount?('Quoted $'+s.quoted_amount):'0.00'}" value="${s.actual_amount!=null&&s.actual_amount!==''?s.actual_amount:''}" oninput="calcProfit();finUnitNote(${i})"></div>
+        <div style="flex:1 1 90px;min-width:0;"><div style="font-size:11px;color:var(--ink-3);">Measurement</div><input id="f-svc-qty-${i}" type="number" step="0.01" placeholder="e.g. 1800" value="${s.qty!=null&&s.qty!==''?s.qty:''}" oninput="finUnitNote(${i})"></div>
+        <div style="flex:1 1 90px;min-width:0;"><div style="font-size:11px;color:var(--ink-3);">Measured in</div><select id="f-svc-unit-${i}" onchange="finUnitNote(${i})"><option value="">Select…</option>${UNITS.map(([v,l])=>`<option value="${v}" ${s.unit===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      </div>
+      <div id="f-svc-per-${i}" style="font-size:12px;color:var(--teal-700);margin-top:4px;"></div>
     </div>`).join(''):'<div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;">No services selected yet — pick services above first.</div>';
+  container.innerHTML+=`<div class="field span2"><button type="button" class="btn btn-sm" onclick="finAddUpsell()"><i class="ti ti-plus"></i> Add an add-on / upsell</button><datalist id="fin-svc-list">${(typeof QUOTE_SERVICES!=='undefined'?QUOTE_SERVICES:[]).map(q=>`<option value="${esc(q.name)}">`).join('')}</datalist></div>`;
+  source.forEach((_,i)=>finUnitNote(i));
 }
 
+function finUnitNote(i){
+  const el=document.getElementById('f-svc-per-'+i);if(!el)return;
+  const a=+document.getElementById('f-svc-amt-'+i)?.value||0,q=+document.getElementById('f-svc-qty-'+i)?.value||0,u=document.getElementById('f-svc-unit-'+i)?.value||'';
+  el.textContent=a&&q&&u?`= ${$m(a/q)} ${u==='unit'?'each':'per '+u}`:'';
+}
 function calcProfit(){
   let rev=0;
   (window._finServiceSource||[]).forEach((s,i)=>{rev+=(+document.getElementById('f-svc-amt-'+i)?.value||0);});
-  rev+=(+document.getElementById('f-tip')?.value||0);
+  // Tips are not revenue: kept on the job and reported separately.
   const revField=document.getElementById('f-rev');
   if(revField) revField.value=rev||'';
   const r=rev;
   const c=(+document.getElementById('f-mat').value||0)+(+document.getElementById('f-lab').value||0)+(+document.getElementById('f-oth').value||0);
   const p=r-c;const m=r?((p/r)*100).toFixed(1):0;
   const el=document.getElementById('profit-preview');
-  if(r){el.style.display='block';el.style.background=p>=0?'var(--green-light)':'var(--red-light)';el.style.color=p>=0?'var(--green-600)':'var(--red-600)';el.innerHTML=`<strong>Profit:</strong> ${$m(p)} &nbsp;·&nbsp; <strong>Margin:</strong> ${m}%`;}
+  if(r){el.style.display='block';el.style.background=p>=0?'var(--green-light)':'var(--red-light)';el.style.color=p>=0?'var(--green-600)':'var(--red-600)';const tp=+document.getElementById('f-tip')?.value||0;el.innerHTML=`<strong>Revenue:</strong> ${$m(r)} &nbsp;·&nbsp; <strong>Profit:</strong> ${$m(p)} &nbsp;·&nbsp; <strong>Margin:</strong> ${m}%${tp?` &nbsp;·&nbsp; Tip ${$m(tp)} (not counted as revenue)`:''}`;}
   else{el.style.display='none';}
 }
 
@@ -3943,7 +3983,8 @@ async function saveLead(){
   const finVisible=document.getElementById('fin-section').style.display==='block';
   let jobLineItemsOut,tipOut;
   if(finVisible){
-    const liOut=(window._finServiceSource||[]).map((s,i)=>({service:s.service,qty:s.qty,unit:s.unit,quoted_amount:s.quoted_amount,actual_amount:document.getElementById('f-svc-amt-'+i)?.value||null}));
+    finCapture();
+    const liOut=(window._finServiceSource||[]).filter(s=>s.service||s.actual_amount).map((s,i)=>({service:s.service||'Add-on',upsell:!!s.upsell,qty:s.qty||null,unit:s.unit||null,quoted_amount:s.quoted_amount,actual_amount:s.actual_amount||null}));
     jobLineItemsOut=liOut.length?JSON.stringify(liOut):null;
     tipOut=document.getElementById('f-tip').value||null;
   } else {
@@ -3976,7 +4017,8 @@ async function saveLead(){
   if(has1b1){
     lead.lead_owner=d2dReadKnockers('f-owner-boxes')||null;
     lead.quoted_by=d2dReadKnockers('f-quotedby-boxes')||null;
-    if(finVisible){lead.review_received=document.getElementById('f-review-received').checked;lead.redo_of=document.getElementById('f-redo-of').value||null;}
+    if(finVisible){lead.review_received=document.getElementById('f-review-received').checked;
+      if(redoCols){const rv=document.getElementById('f-redo-needed').checked?readRedoRows():[];lead.redo_visits=rv;lead.redo_needed=rv.length>0||document.getElementById('f-redo-needed').checked;}}
   }
   if(leadsHasQuoteCols){
     lead.quote_method=document.getElementById('f-quote-method').value||null;
@@ -4034,7 +4076,7 @@ function viewLead(id){
   document.getElementById('view-tab-info').innerHTML=`
     <div class="record-section"><div class="record-section-title">Contact</div><div class="record-grid">
       <div class="record-field"><div class="lbl">Status</div>${badge(l.status)}</div>
-      ${has1b1?`<div class="record-field"><div class="lbl">Lead owner</div><div class="val">${esc(ownerLabel(l.lead_owner))}</div></div>`+(l.quoted_at?`<div class="record-field"><div class="lbl">Quoted</div><div class="val">${esc(fmtShortDate(l.quoted_at))} · ${esc(ownerLabel(l.quoted_by||l.lead_owner))}</div></div>`:'')+(l.status==='Completed'?`<div class="record-field"><div class="lbl">Review</div><div class="val">${l.review_received?'Review received':'No review yet'}${l.redo_of?' · Redo job':''}</div></div>`:''):''}
+      ${has1b1?`<div class="record-field"><div class="lbl">Lead owner</div><div class="val">${esc(ownerLabel(l.lead_owner))}</div></div>`+(l.quoted_at?`<div class="record-field"><div class="lbl">Quoted</div><div class="val">${esc(fmtShortDate(l.quoted_at))} · ${esc(ownerLabel(l.quoted_by||l.lead_owner))}</div></div>`:'')+(l.status==='Completed'?`<div class="record-field"><div class="lbl">Review</div><div class="val">${l.review_received?'Review received':'No review yet'}${l.redo_needed?` · Came back ${(()=>{try{const v=Array.isArray(l.redo_visits)?l.redo_visits:JSON.parse(l.redo_visits||'[]');return v.length>1?v.length+' times':'once';}catch(e){return'once';}})()}`:''}</div></div>`:''):''}
       <div class="record-field"><div class="lbl">Source</div><div class="val">${(()=>{const d=d2dDoorsForLeads([l.id])[0];return d?`${esc(l.source||'—')}<div><a class="d2d-link" onclick="openD2DFromProfile('${d.session_id}','${d.id}')">🚪 Linked to door-to-door</a></div>`:esc(l.source||'—');})()}</div></div>
       <div class="record-field"><div class="lbl">Property type</div><div class="val"><span style="font-size:12px;padding:2px 8px;border-radius:12px;font-weight:500;background:${l.property_type==='Commercial'?'#fef3c7':l.property_type==='Residential'?'var(--blue-light)':'var(--border)'};color:${l.property_type==='Commercial'?'#92400e':l.property_type==='Residential'?'var(--blue-600)':'var(--ink-3)'};">${l.property_type||'Residential'}</span></div></div>
       ${l.business_name?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">Business name</div><div class="val" style="font-weight:500;">${l.business_name}</div></div>`:''}
@@ -5649,7 +5691,7 @@ function renderAnalytics(){
   });
   const med=a=>{const b=a.slice().sort((x,y)=>x-y);const m=Math.floor(b.length/2);return b.length%2?b[m]:(b[m-1]+b[m])/2;};
   const svcA=Object.entries(svcV).map(([k,v])=>({k,n:v.vals.length,avg:v.vals.reduce((x,y)=>x+y,0)/v.vals.length,med:med(v.vals),lo:Math.min(...v.vals),hi:Math.max(...v.vals),per:v.per.length?v.per.reduce((x,y)=>x+y,0)/v.per.length:null,unit:v.unit})).sort((a,b)=>b.n-a.n||b.avg-a.avg);
-  document.getElementById('avg-chart').innerHTML=(svcA.length?`<div class="table-wrap" style="border:none;"><table><thead><tr><th>Service</th><th>Jobs</th><th>Average</th><th>Typical (median)</th><th>Low – high</th><th>Avg per unit</th></tr></thead><tbody>${svcA.map(r=>`<tr><td style="font-weight:500;">${esc(r.k)}</td><td>${r.n}</td><td>${$m(r.avg)}</td><td>${$m(r.med)}</td><td>${$m(r.lo)} – ${$m(r.hi)}</td><td>${r.per!=null?`${$m(r.per)} / ${esc(r.unit)}`:'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed jobs yet</div>')
+  document.getElementById('avg-chart').innerHTML=(svcA.length?`<div class="table-wrap" style="border:none;"><table><thead><tr><th>Service</th><th>Jobs</th><th>Average</th><th>Typical (median)</th><th>Low – high</th><th>Avg per unit</th></tr></thead><tbody>${svcA.map(r=>`<tr><td style="font-weight:500;">${esc(r.k)}</td><td>${r.n}</td><td>${$m(r.avg)}</td><td>${$m(r.med)}</td><td>${$m(r.lo)} – ${$m(r.hi)}</td><td>${r.per!=null?(r.unit==='unit'?`${$m(r.per)} each`:`${$m(r.per)} / ${esc(r.unit)}`):'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed jobs yet</div>')
     +(combined.length?`<div style="margin-top:12px;padding:10px 12px;background:var(--amber-light);border-radius:var(--r-sm);font-size:13px;"><b>${combined.length} multi-service job${combined.length===1?'':'s'} not counted</b> (${$m(combined.reduce((x,l)=>x+(+l.revenue||0),0))}) because the amount per service isn't entered. Open each and enter what each service sold for under Job financials:<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">${combined.map(l=>`<a class="d2d-link" style="cursor:pointer;" onclick="viewLead('${l.id}')">${esc(dispName(l))}</a>`).join('')}</div></div>`:'');
   const clvA=getCustomerProfiles().map(c=>{const js=c.jobs.filter(countsForRevenue);return{key:c.key,name:dispName(c),tag:c.tag,jobs:js.length,rev:js.reduce((x,l)=>x+(+l.revenue||0),0),profit:js.reduce((x,l)=>x+profit(l),0),last:js.reduce((x,l)=>!x||(l.job_date||'')>x?l.job_date:x,'')};}).filter(c=>c.jobs>0).sort((a,b)=>b.rev-a.rev).slice(0,10);
   window._clvKeys=clvA.map(c=>c.key);
