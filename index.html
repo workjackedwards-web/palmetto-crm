@@ -329,7 +329,7 @@ tbody tr:hover td{background:#faf9f6;}
   .fit-zoomed .table-wrap{overflow:visible;}
   /* Leads filter row — compact + flexible instead of 7 stacked full rows */
   #search{min-width:0;width:100%;flex-basis:100%;}
-  #f-status,#f-source,#f-ptype,#f-account,#f-service,#f-sort{flex:1 1 130px;min-width:0;font-size:12px!important;padding:6px 8px!important;}
+  #f-status,#f-source,#f-ptype,#f-owner,#f-account,#f-service,#f-sort{flex:1 1 130px;min-width:0;font-size:12px!important;padding:6px 8px!important;}
 }
 
 /* ── iPhone / iPad (Safari) ─────────────────────────────────────────────── */
@@ -798,9 +798,9 @@ tbody tr:hover td{background:#faf9f6;}
       <div id="pg-analytics" class="page-content" style="display:none;">
         <div class="metrics" id="analytics-metrics"></div>
         <div class="grid2" style="margin-bottom:16px;">
-          <div class="card"><div class="card-title">Lead conversion by source</div><div id="source-chart"></div></div>
-          <div class="card"><div class="card-title">Avg. job value by service</div><div id="avg-chart"></div></div>
+          <div class="card" style="grid-column:1/-1;"><div class="card-title">Lead conversion by source</div><div id="source-chart"></div></div>
         </div>
+        <div class="card" style="margin-bottom:16px;"><div class="card-title">Price by service</div><div style="font-size:12px;color:var(--ink-3);margin:-4px 0 10px;">What each service actually sold for, one service at a time. Jobs with several services count only when each service's amount is entered in the job's financials.</div><div id="avg-chart"></div></div>
         <div class="card"><div class="card-title">Customer lifetime value — top accounts</div><div id="clv-table"></div></div>
       </div>
 
@@ -2472,9 +2472,9 @@ async function initTodos(){await loadTodos();renderTodos();}
 
 function todoLinkLabel(t){
   if(!t||!t.linked_type||!t.linked_id) return '';
-  if(t.linked_type==='lead'){const l=allLeads.find(x=>x.id===t.linked_id);return l?(l.business_name||`${l.first_name} ${l.last_name}`):'';}
+  if(t.linked_type==='lead'){const l=allLeads.find(x=>x.id===t.linked_id);return l?(l.business_name||`${dispName(l)}`):'';}
   if(t.linked_type==='account'){const a=allAccounts.find(x=>x.id===t.linked_id);return a?a.name:'';}
-  if(t.linked_type==='recurring'){const r=allRecurring.find(x=>x.id===t.linked_id);return r?(r.business_name||`${r.first_name} ${r.last_name}`):'';}
+  if(t.linked_type==='recurring'){const r=allRecurring.find(x=>x.id===t.linked_id);return r?(r.business_name||`${dispName(r)}`):'';}
   return '';
 }
 function openTodoLink(id){
@@ -2600,14 +2600,14 @@ function searchTodoLink(){
   const esc=s=>String(s).replace(/'/g,"\\'");
   const results=[];
   allLeads.forEach(l=>{
-    const name=l.business_name||`${l.first_name} ${l.last_name}`;
+    const name=l.business_name||`${dispName(l)}`;
     if(name.toLowerCase().includes(q)) results.push({type:'lead',id:l.id,name,sub:'Lead'});
   });
   allAccounts.forEach(a=>{
     if((a.name||'').toLowerCase().includes(q)) results.push({type:'account',id:a.id,name:a.name,sub:'Account'});
   });
   allRecurring.forEach(r=>{
-    const name=r.business_name||`${r.first_name} ${r.last_name}`;
+    const name=r.business_name||`${dispName(r)}`;
     if(name.toLowerCase().includes(q)) results.push({type:'recurring',id:r.id,name,sub:'Recurring'});
   });
   const top=results.slice(0,8);
@@ -3293,6 +3293,7 @@ async function detect1b1(){
   const ab=document.getElementById('assign-owners-btn');if(ab)ab.style.display=has1b1?'':'none';
   const fo=document.getElementById('f-owner');if(fo)fo.style.display=has1b1?'':'none';
 }
+function dispName(o){if(!o)return'';const n=`${o.first_name||''} ${o.last_name||''}`.trim();if(n)return n;if(o.business_name)return String(o.business_name);if(o.company)return String(o.company);const a=String(o.address||'').split(',')[0].trim();return a||'Unnamed lead';}
 function personList(v){const t=String(v||'');if(/all three/i.test(t))return D2D_TEAM.slice();return D2D_TEAM.filter(p=>new RegExp('\\b'+p+'\\b','i').test(t));}
 function ownerLabel(v){const l=personList(v);return(!l.length||l.length===D2D_TEAM.length)?'General':l.join(' & ');}
 function ownerMatch(v,f){if(!f)return true;const l=personList(v);if(f==='__general')return !l.length||l.length===D2D_TEAM.length;return l.includes(f);}
@@ -3306,7 +3307,7 @@ function fill1b1LeadForm(lead){
   document.getElementById('f-review-received').checked=!!(lead&&lead.review_received);
   const rs=document.getElementById('f-redo-of');
   const others=allLeads.filter(l=>l.status==='Completed'&&(!lead||l.id!==lead.id)).sort((a,b)=>String(b.job_date||'').localeCompare(String(a.job_date||'')));
-  rs.innerHTML='<option value="">No, not a redo</option>'+others.map(l=>`<option value="${l.id}">${esc(`${l.first_name||''} ${l.last_name||''}`.trim()||'(no name)')} · ${esc(l.job_date||'no date')} · ${esc(String(l.address||'').slice(0,32))}</option>`).join('');
+  rs.innerHTML='<option value="">No, not a redo</option>'+others.map(l=>`<option value="${l.id}">${esc(`${dispName(l)}`.trim()||'(no name)')} · ${esc(l.job_date||'no date')} · ${esc(String(l.address||'').slice(0,32))}</option>`).join('');
   rs.value=lead&&lead.redo_of?lead.redo_of:'';
   const inc=document.getElementById('f-incident-note');
   if(inc){const n=lead?allIncidents.filter(i=>i.lead_id===lead.id).length:0;inc.textContent=n?`${n} incident${n===1?'':'s'} logged for this job.`:'Property damage, injury, vehicle or equipment problem.';}
@@ -3335,7 +3336,7 @@ function openAssignOwners(){
     .sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
   document.getElementById('assign-all').checked=false;
   d2dKnockerBoxes('assign-owner-boxes','');
-  document.getElementById('assign-list').innerHTML=list.length?list.map(l=>`<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer;"><input type="checkbox" class="assign-pick" value="${l.id}" style="width:16px;height:16px;"><span style="flex:1;"><b>${esc(`${l.first_name||''} ${l.last_name||''}`.trim()||'(no name)')}</b> · ${esc(l.status||'')} · ${esc(l.source||'—')}<br><span style="color:var(--ink-3);">${esc(l.address||'')}</span></span></label>`).join('')
+  document.getElementById('assign-list').innerHTML=list.length?list.map(l=>`<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer;"><input type="checkbox" class="assign-pick" value="${l.id}" style="width:16px;height:16px;"><span style="flex:1;"><b>${esc(`${dispName(l)}`.trim()||'(no name)')}</b> · ${esc(l.status||'')} · ${esc(l.source||'—')}<br><span style="color:var(--ink-3);">${esc(l.address||'')}</span></span></label>`).join('')
     :'<div style="padding:16px;font-size:13px;color:var(--ink-3);">Every open lead has an owner.</div>';
   openModal('assign');
 }
@@ -3357,7 +3358,7 @@ async function loadIncidents(){
   try{const{data,error}=await sb.from('incidents').select('*').order('incident_date',{ascending:false});if(error)throw error;allIncidents=data||[];incidentsMissing=false;}
   catch(e){incidentsMissing=true;console.warn('incidents',e);}
 }
-function incLeadName(id){const l=allLeads.find(x=>x.id===id);return l?`${l.first_name||''} ${l.last_name||''}`.trim()||'(no name)':'';}
+function incLeadName(id){const l=allLeads.find(x=>x.id===id);return l?`${dispName(l)}`.trim()||'(no name)':'';}
 function renderIncidents(){
   const miss=document.getElementById('inc-missing');
   if(incidentsMissing){miss.style.display='block';miss.innerHTML='<div style="padding:14px;font-size:13px;">The incident log needs the Phase 1b-1 SQL. Run <b>phase1b1_setup.sql</b> in Supabase, then refresh.</div>';document.getElementById('incidents-body').innerHTML='';return;}
@@ -3596,7 +3597,7 @@ function getCalD2DSessions(){
   return (typeof allD2DSessions!=='undefined'?allD2DSessions:[]).filter(s=>s.session_date);
 }
 function calVisitChip(x,week){
-  const r=x.rec;const nm=r.business_name||`${r.first_name||''} ${r.last_name||''}`.trim()||r.address||'Recurring';
+  const r=x.rec;const nm=r.business_name||`${dispName(r)}`.trim()||r.address||'Recurring';
   const done=x.v.status==='Completed';
   return`<div class="cal-event recurring" ${week?'style="position:relative;"':''} onclick="event.stopPropagation();viewRecurring('${r.id}')" title="Recurring visit · ${esc(nm)} · ${esc(x.v.status||'Scheduled')}">${done?'✓ ':''}${esc(nm)}</div>`;
 }
@@ -3649,7 +3650,7 @@ function getCalQuotes(){
 }
 function calQuoteChip(l,showTime){
   const t=l.quote_time?String(l.quote_time).slice(0,5)+' ':'';
-  return`<div class="cal-event" style="background:#b45309;" onclick="event.stopPropagation();viewLead('${l.id}')" title="In-person quote · ${esc(l.address||'')}">${showTime?t:''}💬 ${esc(`${l.first_name||''} ${l.last_name||''}`.trim()||l.address||'Quote')}</div>`;
+  return`<div class="cal-event" style="background:#b45309;" onclick="event.stopPropagation();viewLead('${l.id}')" title="In-person quote · ${esc(l.address||'')}">${showTime?t:''}💬 ${esc(`${dispName(l)}`.trim()||l.address||'Quote')}</div>`;
 }
 function evRepeatChanged(){
   const r=document.getElementById('ev-repeat').value;
@@ -3692,8 +3693,8 @@ function showEventDetail(id){
   document.getElementById('evv-title').textContent=e.title||'Event';
   document.getElementById('evv-body').innerHTML=`<div style="margin-bottom:12px;"><span class="badge" style="background:${color};color:#fff;">${esc(calTypeLabel(e.event_type))}</span></div>
     <div class="record-grid">${row('When',esc(when))}${row('Repeats',esc(rep))}${row('Location',esc(e.location))}${row('With',esc(e.attendees))}
-    ${lead?row('Linked job',`<a style="color:var(--teal-600);cursor:pointer;font-weight:500;" onclick="closeModal('event-view');viewLead('${lead.id}')">${esc(`${lead.first_name||''} ${lead.last_name||''}`.trim()||lead.address)}</a> ${badge(lead.status)}`):''}
-    ${conn?row('Linked contact',`<a style="color:var(--teal-600);cursor:pointer;font-weight:500;" onclick="closeModal('event-view');viewConnection('${conn.id}')">${esc(`${conn.first_name||''} ${conn.last_name||''}`.trim())}</a>`):''}
+    ${lead?row('Linked job',`<a style="color:var(--teal-600);cursor:pointer;font-weight:500;" onclick="closeModal('event-view');viewLead('${lead.id}')">${esc(`${dispName(lead)}`.trim()||lead.address)}</a> ${badge(lead.status)}`):''}
+    ${conn?row('Linked contact',`<a style="color:var(--teal-600);cursor:pointer;font-weight:500;" onclick="closeModal('event-view');viewConnection('${conn.id}')">${esc(`${dispName(conn)}`.trim())}</a>`):''}
     ${row('Notes',esc(e.notes).replace(/\n/g,'<br>'))}</div>`;
   document.getElementById('evv-edit').onclick=()=>{closeModal('event-view');viewEvent(id);};
   document.getElementById('evv-del').onclick=()=>{closeModal('event-view');document.getElementById('event-edit-id').value=id;deleteEvent();};
@@ -3825,7 +3826,7 @@ function renderCalendar(){
       jobs.forEach(l=>{
         const cls=l.status.toLowerCase();
         const time=l.sched_time?l.sched_time.slice(0,5)+' ':'';
-        html+=`<div class="cal-event ${cls}" onclick="event.stopPropagation();viewLead('${l.id}')" title="${esc(l.first_name)} ${esc(l.last_name)} — ${esc(l.service)}">${time}${esc(l.first_name)} ${esc(l.last_name)}</div>`;
+        html+=`<div class="cal-event ${cls}" onclick="event.stopPropagation();viewLead('${l.id}')" title="${esc(dispName(l))} — ${esc(l.service)}">${time}${esc(dispName(l))}</div>`;
       });
       visits.forEach(x=>{html+=calVisitChip(x);});
       sess.forEach(x=>{html+=calD2DChip(x);});
@@ -3868,7 +3869,7 @@ function renderCalendar(){
       const d=new Date(startOfWeek); d.setDate(startOfWeek.getDate()+i);
       const ds=calDateStr(d);
       let cell='';
-      getBookedLeads().filter(l=>l.sched_date===ds&&!l.sched_time).forEach(l=>{cell+=`<div class="cal-event ${l.status.toLowerCase()}" onclick="event.stopPropagation();viewLead('${l.id}')">${esc(l.first_name)} ${esc(l.last_name)}</div>`;});
+      getBookedLeads().filter(l=>l.sched_date===ds&&!l.sched_time).forEach(l=>{cell+=`<div class="cal-event ${l.status.toLowerCase()}" onclick="event.stopPropagation();viewLead('${l.id}')">${esc(dispName(l))}</div>`;});
       getCalVisits().filter(x=>x.v.visit_date===ds).forEach(x=>{cell+=calVisitChip(x);});
       getCalD2DSessions().filter(x=>x.session_date===ds).forEach(x=>{cell+=calD2DChip(x);});
       getCalEvents().filter(e=>calEventOn(e,ds)&&(!e.start_time||(e.end_date&&e.end_date>e.event_date&&!e.repeat))).forEach(e=>{cell+=`<div class="cal-event" style="background:${getEventColor(e.event_type)};" onclick="event.stopPropagation();showEventDetail('${e.id}')">${esc(e.title)}${calEventDayLabel(e,ds)}${e.repeat?' ↻':''}</div>`;});
@@ -3885,7 +3886,7 @@ function renderCalendar(){
         const hourOf=t=>t?parseInt(String(t).split(':')[0]):-1;
         const inRow=t=>{const x=hourOf(t);return x===h||(h===7&&x>=0&&x<7)||(h===19&&x>19);};
         const items=[];
-        getBookedLeads().filter(l=>l.sched_date===dateStr&&l.sched_time&&inRow(l.sched_time)).forEach(l=>items.push(`<div class="cal-event ${l.status.toLowerCase()}" onclick="event.stopPropagation();viewLead('${l.id}')">${l.sched_time.slice(0,5)} ${esc(l.first_name)} ${esc(l.last_name)}</div>`));
+        getBookedLeads().filter(l=>l.sched_date===dateStr&&l.sched_time&&inRow(l.sched_time)).forEach(l=>items.push(`<div class="cal-event ${l.status.toLowerCase()}" onclick="event.stopPropagation();viewLead('${l.id}')">${l.sched_time.slice(0,5)} ${esc(dispName(l))}</div>`));
         getCalEvents().filter(e=>calEventOn(e,dateStr)&&e.start_time&&!(e.end_date&&e.end_date>e.event_date&&!e.repeat)&&inRow(e.start_time)).forEach(e=>items.push(`<div class="cal-event" style="background:${getEventColor(e.event_type)};" onclick="event.stopPropagation();showEventDetail('${e.id}')">${e.start_time.slice(0,5)} ${esc(e.title)}${e.repeat?' ↻':''}</div>`));
         getCalQuotes().filter(l=>l.quote_date===dateStr&&l.quote_time&&inRow(l.quote_time)).forEach(l=>items.push(calQuoteChip(l,true)));
         html+=`<div class="cal-week-cell clickable" style="overflow:hidden;" onclick="calDayClick(event,'${dateStr}','${String(h).padStart(2,'0')}:00')">${items.join('')}</div>`;
@@ -4025,7 +4026,7 @@ function viewLead(id){
   const l=allLeads.find(x=>x.id===id);if(!l)return;
   markLeadViewed(id);
   viewingLeadId=id;
-  document.getElementById('view-title').textContent=`${l.first_name} ${l.last_name}`;
+  document.getElementById('view-title').textContent=`${dispName(l)}`;
   const p=profit(l);const m=margin(l);
   document.querySelectorAll('.modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
   ['info','joblog','photos','quote','pieces','commslog'].forEach(t=>document.getElementById('view-tab-'+t).style.display=t==='info'?'block':'none');
@@ -4278,7 +4279,7 @@ function openAddComm(){
   document.getElementById('comm-type').value='Voicemail';
   document.getElementById('comm-date').value=new Date().toISOString().slice(0,16);
   const sel=document.getElementById('comm-lead-id');
-  sel.innerHTML='<option value="">Not linked</option>'+allLeads.map(l=>`<option value="${l.id}">${l.first_name} ${l.last_name} — ${l.address}</option>`).join('');
+  sel.innerHTML='<option value="">Not linked</option>'+allLeads.map(l=>`<option value="${l.id}">${dispName(l)} — ${l.address}</option>`).join('');
   openModal('comm');
 }
 function openAddCommForLead(leadId){
@@ -4360,17 +4361,17 @@ function buildProfileIndex(){
   allLeads.forEach(l=>{if(l.account_id){if(!leadsByAcct.has(l.account_id))leadsByAcct.set(l.account_id,[]);leadsByAcct.get(l.account_id).push(l);}});
   allRecurring.forEach(r=>{if(r.account_id){if(!recsByAcct.has(r.account_id))recsByAcct.set(r.account_id,[]);recsByAcct.get(r.account_id).push(r);}});
   allConnections.forEach(c=>{if(c.account_id){if(!connsByAcct.has(c.account_id))connsByAcct.set(c.account_id,[]);connsByAcct.get(c.account_id).push(c);}});
-  allLeads.forEach(l=>reg({kind:l.status==='Completed'?'customer':'lead',id:l.id,label:`${l.first_name} ${l.last_name}`.trim()},addRecordKeys(newKeys(),l)));
-  allRecurring.forEach(r=>reg({kind:'recurring',id:r.id,label:`${r.first_name||''} ${r.last_name||''}`.trim()},addRecordKeys(newKeys(),r)));
-  allConnections.forEach(c=>reg({kind:'connection',id:c.id,label:`${c.first_name} ${c.last_name}`.trim()},addRecordKeys(newKeys(),c)));
+  allLeads.forEach(l=>reg({kind:l.status==='Completed'?'customer':'lead',id:l.id,label:`${dispName(l)}`.trim()},addRecordKeys(newKeys(),l)));
+  allRecurring.forEach(r=>reg({kind:'recurring',id:r.id,label:`${dispName(r)}`.trim()},addRecordKeys(newKeys(),r)));
+  allConnections.forEach(c=>reg({kind:'connection',id:c.id,label:`${dispName(c)}`.trim()},addRecordKeys(newKeys(),c)));
   allAccounts.forEach(a=>{const k=addRecordKeys(newKeys(),a);(leadsByAcct.get(a.id)||[]).forEach(l=>addRecordKeys(k,l));(recsByAcct.get(a.id)||[]).forEach(r=>addRecordKeys(k,r));(connsByAcct.get(a.id)||[]).forEach(c=>addRecordKeys(k,c));reg({kind:'account',id:a.id,label:a.name},k);});
   return{byPhone,byEmail};
 }
 function profilesForComm(c,idx){
   const out=new Map();const add=p=>out.set(p.kind+':'+p.id,p);
-  if(c.lead_id){const l=allLeads.find(x=>x.id===c.lead_id);if(l)add({kind:l.status==='Completed'?'customer':'lead',id:l.id,label:`${l.first_name} ${l.last_name}`.trim()});}
+  if(c.lead_id){const l=allLeads.find(x=>x.id===c.lead_id);if(l)add({kind:l.status==='Completed'?'customer':'lead',id:l.id,label:`${dispName(l)}`.trim()});}
   if(c.account_id){const a=allAccounts.find(x=>x.id===c.account_id);if(a)add({kind:'account',id:a.id,label:a.name});}
-  if(c.connection_id){const x=allConnections.find(y=>y.id===c.connection_id);if(x)add({kind:'connection',id:x.id,label:`${x.first_name} ${x.last_name}`.trim()});}
+  if(c.connection_id){const x=allConnections.find(y=>y.id===c.connection_id);if(x)add({kind:'connection',id:x.id,label:`${dispName(x)}`.trim()});}
   const ck=commKeys(c);
   if(ck.phone&&idx.byPhone.has(ck.phone))idx.byPhone.get(ck.phone).forEach(add);
   if(ck.email&&idx.byEmail.has(ck.email))idx.byEmail.get(ck.email).forEach(add);
@@ -4502,10 +4503,10 @@ function setCommLinkKind(k){
 }
 function commLinkOptions(){
   const q=(document.getElementById('comm-link-search').value||'').toLowerCase();let o=[];
-  if(commLinkKind==='lead')o=allLeads.map(l=>({id:l.id,label:`${l.first_name} ${l.last_name}`.trim(),sub:`${l.address||''} · ${l.status}`}));
-  if(commLinkKind==='customer')o=getCustomerProfiles().map(c=>({id:c.key,label:`${c.first_name} ${c.last_name}`.trim(),sub:`${c.phone||''} · ${c.jobs.length} completed job${c.jobs.length>1?'s':''}`}));
+  if(commLinkKind==='lead')o=allLeads.map(l=>({id:l.id,label:`${dispName(l)}`.trim(),sub:`${l.address||''} · ${l.status}`}));
+  if(commLinkKind==='customer')o=getCustomerProfiles().map(c=>({id:c.key,label:`${dispName(c)}`.trim(),sub:`${c.phone||''} · ${c.jobs.length} completed job${c.jobs.length>1?'s':''}`}));
   if(commLinkKind==='account')o=allAccounts.map(a=>({id:a.id,label:a.name,sub:[a.contact,a.phone].filter(Boolean).join(' · ')}));
-  if(commLinkKind==='connection')o=allConnections.map(c=>({id:c.id,label:`${c.first_name} ${c.last_name}`.trim(),sub:[c.company,c.contact_type,c.phone].filter(Boolean).join(' · ')}));
+  if(commLinkKind==='connection')o=allConnections.map(c=>({id:c.id,label:`${dispName(c)}`.trim(),sub:[c.company,c.contact_type,c.phone].filter(Boolean).join(' · ')}));
   return o.filter(x=>!q||`${x.label} ${x.sub}`.toLowerCase().includes(q)).slice(0,200);
 }
 function renderCommLinkList(){
@@ -4536,8 +4537,8 @@ function findProfileMatches(ct){
   const d=String(ct.phone||'').replace(/\D/g,'').slice(-10);const em=String(ct.email||'').toLowerCase();const out=[];
   const same=(p,e)=>(d.length===10&&String(p||'').replace(/\D/g,'').slice(-10)===d)||(em&&String(e||'').toLowerCase()===em);
   const seen=new Set();
-  allLeads.forEach(l=>{if(same(l.phone,l.email)){const k='l'+(String(l.phone||'').replace(/\D/g,'')||l.id);if(seen.has(k))return;seen.add(k);out.push({kind:'lead',id:l.id,label:`${l.first_name} ${l.last_name}`.trim(),sub:'Lead / customer'});}});
-  allConnections.forEach(c=>{if(same(c.phone,c.email))out.push({kind:'connection',id:c.id,label:`${c.first_name} ${c.last_name}`.trim(),sub:'Connection'});});
+  allLeads.forEach(l=>{if(same(l.phone,l.email)){const k='l'+(String(l.phone||'').replace(/\D/g,'')||l.id);if(seen.has(k))return;seen.add(k);out.push({kind:'lead',id:l.id,label:`${dispName(l)}`.trim(),sub:'Lead / customer'});}});
+  allConnections.forEach(c=>{if(same(c.phone,c.email))out.push({kind:'connection',id:c.id,label:`${dispName(c)}`.trim(),sub:'Connection'});});
   allAccounts.forEach(a=>{if(same(a.phone,a.email))out.push({kind:'account',id:a.id,label:a.name,sub:'Account'});});
   return out.slice(0,4);
 }
@@ -4654,7 +4655,7 @@ function setSelectedServices(serviceStr){
 
 function populateReferrerDropdown(selectedId){
   const sel=document.getElementById('f-referrer-id');
-  sel.innerHTML='<option value="">Select referrer...</option>'+allConnections.map(c=>`<option value="${c.id}" ${c.id===selectedId?'selected':''}>${c.first_name} ${c.last_name}${c.company?' — '+c.company:''}</option>`).join('');
+  sel.innerHTML='<option value="">Select referrer...</option>'+allConnections.map(c=>`<option value="${c.id}" ${c.id===selectedId?'selected':''}>${dispName(c)}${c.company?' — '+c.company:''}</option>`).join('');
 }
 function toggleReferralField(){
   const src=document.getElementById('f-src').value;
@@ -4830,7 +4831,7 @@ function renderDashboard(){
   const svcS=Object.entries(bySvc).sort((a,b)=>b[1]-a[1]);const maxSvc=svcS.length?svcS[0][1]:1;
   document.getElementById('svc-chart').innerHTML=svcS.length?svcS.map(([s,v])=>`<div class="bar-row"><div class="bar-lbl">${s.length>17?s.slice(0,15)+'…':s}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((v/maxSvc)*100)}%">${$m(v)}</div></div></div>`).join(''):'<div class="empty">No completed jobs yet</div>';
   const recent=[...allLeads].sort((a,b)=>new Date(b.updated_at||b.created_at)-new Date(a.updated_at||a.created_at)).slice(0,7);
-  document.getElementById('recent-activity').innerHTML=recent.length?recent.map(l=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);"><div><div style="font-weight:500;font-size:13px;">${l.first_name} ${l.last_name}</div><div class="td-muted">${l.service}</div></div><div style="text-align:right;">${badge(l.status)}<div class="td-muted" style="margin-top:3px;">${l.job_date||''}</div></div></div>`).join(''):'<div class="empty">No activity yet</div>';
+  document.getElementById('recent-activity').innerHTML=recent.length?recent.map(l=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);"><div><div style="font-weight:500;font-size:13px;">${dispName(l)}</div><div class="td-muted">${l.service}</div></div><div style="text-align:right;">${badge(l.status)}<div class="td-muted" style="margin-top:3px;">${l.job_date||''}</div></div></div>`).join(''):'<div class="empty">No activity yet</div>';
   const monthly={};doneRev.forEach(l=>{if(!l.job_date)return;const k=l.job_date.slice(0,7);monthly[k]=(monthly[k]||0)+(+l.revenue||0);});
   const months=Object.keys(monthly).sort();const maxM=months.length?Math.max(...months.map(m=>monthly[m])):1;
   document.getElementById('monthly-chart').innerHTML=months.length?months.map(m=>`<div class="bar-row"><div class="bar-lbl">${m}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((monthly[m]/maxM)*100)}%">${$m(monthly[m])}</div></div></div>`).join(''):'<div class="empty">No revenue recorded yet</div>';
@@ -4881,7 +4882,7 @@ function renderLeads(){
 
   let data=allLeads.filter(l=>{
     if(l.status==='Completed') return false;
-    const t=`${l.first_name} ${l.last_name} ${l.address} ${l.email||''} ${l.phone||''} ${l.business_name||''}`.toLowerCase();
+    const t=`${dispName(l)} ${l.address} ${l.email||''} ${l.phone||''} ${l.business_name||''}`.toLowerCase();
     return (!search||t.includes(search))&&statusMatch(l)&&(!fSrc||l.source===fSrc)
       &&(!fPtype||(l.property_type||'Residential')===fPtype)
       &&(!fService||(l.service||'').includes(fService))
@@ -4895,7 +4896,7 @@ function renderLeads(){
     if(pa!==pb) return pa-pb; // only brand-new website submissions pin to the top; follow-ups stay in date order
     if(fSort==='oldest') return new Date(a.created_at)-new Date(b.created_at);
     if(fSort==='stale') return new Date(a.last_viewed_at||a.created_at)-new Date(b.last_viewed_at||b.created_at);
-    if(fSort==='name') return `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`);
+    if(fSort==='name') return `${dispName(a)}`.localeCompare(`${dispName(b)}`);
     if(fSort==='quote') return (+b.quote||0)-(+a.quote||0);
     return new Date(b.created_at)-new Date(a.created_at); // newest
   });
@@ -4904,7 +4905,7 @@ function renderLeads(){
   // Map keeps the sorted order (a plain object would re-sort phone-number keys like 2032162738 numerically)
   const groups=new Map();
   data.forEach(l=>{
-    const key=l.phone?l.phone.replace(/\D/g,''):`${l.first_name}_${l.last_name}`;
+    const key=l.phone?l.phone.replace(/\D/g,''):(`${l.first_name||''}${l.last_name||''}`.trim()?`${l.first_name}_${l.last_name}`:'id_'+l.id);
     if(!groups.has(key)) groups.set(key,{leads:[],key});
     groups.get(key).leads.push(l);
   });
@@ -4912,7 +4913,7 @@ function renderLeads(){
   const rows=[...groups.values()].map(g=>{
     const first=g.leads[0];
     const multi=g.leads.length>1;
-    const name=`${first.first_name} ${first.last_name}`;
+    const name=`${dispName(first)}`;
     const groupId='lg-'+g.key.replace(/\W/g,'');
 
     if(!multi){
@@ -4952,7 +4953,7 @@ function renderLeads(){
       const lp=priority(l);
       const subBg=lp===0?'var(--green-light)':lp===1?'var(--amber-light)':'#f8fcfd';
       return`<tr class="${groupId}" style="display:none;background:${subBg};">
-        <td style="padding-left:32px;font-size:12px;color:var(--ink-3);">↳ ${esc(`${l.first_name||''} ${l.last_name||''}`.trim())}</td>
+        <td style="padding-left:32px;font-size:12px;color:var(--ink-3);">↳ ${esc(`${dispName(l)}`.trim())}</td>
         <td><span style="font-size:11px;padding:2px 8px;border-radius:12px;font-weight:500;background:${l.property_type==='Commercial'?'#fef3c7':'var(--blue-light)'};color:${l.property_type==='Commercial'?'#92400e':'var(--blue-600)'};">${l.property_type||'Residential'}</span></td>
         <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.address||'No address'}${accountTag(l)}</td>
         <td style="font-size:12px;">${l.service||'—'}</td>
@@ -4985,11 +4986,11 @@ function renderPipeline(){
     // Phone: stages stacked top to bottom; Completed and Lost start folded
     board.classList.add('ph-list');
     board.innerHTML=stages.map(stage=>{const items=allLeads.filter(l=>l.status===stage);
-      return `<details class="ph-sec" ${['Completed','Lost'].includes(stage)?'':'open'}><summary><span>${stage}</span><span class="ph-count">${items.length}</span></summary><div class="ph-sec-body">${items.map(l=>`<div class="pipe-card" onclick="viewLead('${l.id}')"><div class="pipe-card-name">${l.first_name} ${l.last_name||''}</div><div class="pipe-card-detail">${l.service||''}</div><div class="pipe-card-detail">${l.quote?$m(l.quote):''}</div>${accountTag(l)}</div>`).join('')||'<div class="ph-empty">None.</div>'}</div></details>`;}).join('');
+      return `<details class="ph-sec" ${['Completed','Lost'].includes(stage)?'':'open'}><summary><span>${stage}</span><span class="ph-count">${items.length}</span></summary><div class="ph-sec-body">${items.map(l=>`<div class="pipe-card" onclick="viewLead('${l.id}')"><div class="pipe-card-name">${dispName(l)}</div><div class="pipe-card-detail">${l.service||''}</div><div class="pipe-card-detail">${l.quote?$m(l.quote):''}</div>${accountTag(l)}</div>`).join('')||'<div class="ph-empty">None.</div>'}</div></details>`;}).join('');
     return;
   }
   board.classList.remove('ph-list');
-  document.getElementById('pipeline-board').innerHTML=stages.map(stage=>{const items=allLeads.filter(l=>l.status===stage);return`<div class="pipe-col"><div class="pipe-head">${stage}<span class="pipe-count">${items.length}</span></div>${items.map(l=>`<div class="pipe-card" onclick="viewLead('${l.id}')"><div class="pipe-card-name">${l.first_name} ${l.last_name}</div><div class="pipe-card-detail">${l.service}</div><div class="pipe-card-detail">${l.quote?$m(l.quote):''}</div>${accountTag(l)}</div>`).join('')}</div>`;}).join('');
+  document.getElementById('pipeline-board').innerHTML=stages.map(stage=>{const items=allLeads.filter(l=>l.status===stage);return`<div class="pipe-col"><div class="pipe-head">${stage}<span class="pipe-count">${items.length}</span></div>${items.map(l=>`<div class="pipe-card" onclick="viewLead('${l.id}')"><div class="pipe-card-name">${dispName(l)}</div><div class="pipe-card-detail">${l.service}</div><div class="pipe-card-detail">${l.quote?$m(l.quote):''}</div>${accountTag(l)}</div>`).join('')}</div>`;}).join('');
 }
 
 // ── Jobs ───────────────────────────────────────────────────────────────────
@@ -4999,7 +5000,7 @@ function renderJobs(){
   const doneDataRev=data.filter(countsForRevenue);
   const totRev=doneDataRev.reduce((s,l)=>s+(+l.revenue||0),0);
   const totProfit=doneDataRev.reduce((s,l)=>s+profit(l),0);
-  document.getElementById('jobs-body').innerHTML=data.length?data.map(l=>{const p=profit(l);const m=margin(l);return`<tr><td style="font-weight:500;">${l.first_name} ${l.last_name}</td><td>${l.service}</td><td>${l.job_date||'—'}</td><td>${l.duration||'—'}</td><td>${l.revenue?$m(l.revenue):(l.quote?$m(l.quote)+' est':'—')}</td><td>${l.materials?$m(l.materials):'—'}</td><td>${l.labor?$m(l.labor):'—'}</td><td style="font-weight:500;color:${p>=0?'var(--green-600)':'var(--red-600)'};">${l.status==='Completed'?$m(p):'—'}</td><td>${l.status==='Completed'&&+l.revenue?pct(m):'—'}</td><td><button class="btn btn-sm" onclick="viewLead('${l.id}')"><i class="ti ti-eye"></i></button></td></tr>`;}).join('')+`<tr style="background:#faf9f6;font-weight:600;"><td colspan="4" style="color:var(--ink-3);font-size:12px;">TOTALS — completed</td><td>${$m(totRev)}</td><td></td><td></td><td style="color:${totProfit>=0?'var(--green-600)':'var(--red-600)'};">${$m(totProfit)}</td><td></td><td></td></tr>`:'<tr><td colspan="10" style="text-align:center;color:var(--ink-3);padding:30px;">No jobs yet.</td></tr>';
+  document.getElementById('jobs-body').innerHTML=data.length?data.map(l=>{const p=profit(l);const m=margin(l);return`<tr><td style="font-weight:500;">${dispName(l)}</td><td>${l.service}</td><td>${l.job_date||'—'}</td><td>${l.duration||'—'}</td><td>${l.revenue?$m(l.revenue):(l.quote?$m(l.quote)+' est':'—')}</td><td>${l.materials?$m(l.materials):'—'}</td><td>${l.labor?$m(l.labor):'—'}</td><td style="font-weight:500;color:${p>=0?'var(--green-600)':'var(--red-600)'};">${l.status==='Completed'?$m(p):'—'}</td><td>${l.status==='Completed'&&+l.revenue?pct(m):'—'}</td><td><button class="btn btn-sm" onclick="viewLead('${l.id}')"><i class="ti ti-eye"></i></button></td></tr>`;}).join('')+`<tr style="background:#faf9f6;font-weight:600;"><td colspan="4" style="color:var(--ink-3);font-size:12px;">TOTALS — completed</td><td>${$m(totRev)}</td><td></td><td></td><td style="color:${totProfit>=0?'var(--green-600)':'var(--red-600)'};">${$m(totProfit)}</td><td></td><td></td></tr>`:'<tr><td colspan="10" style="text-align:center;color:var(--ink-3);padding:30px;">No jobs yet.</td></tr>';
 }
 
 // ── Connections ────────────────────────────────────────────────────────────
@@ -5048,7 +5049,7 @@ async function deleteConnection(id){
 function viewConnection(id){
   const c=allConnections.find(x=>x.id===id);if(!c)return;
   window._viewConnId=id;
-  document.getElementById('view-conn-title').textContent=`${c.first_name} ${c.last_name}`;
+  document.getElementById('view-conn-title').textContent=`${dispName(c)}`;
   const jobsReferred=connReferredLeads(c).length;
   const tierInfo=getReferralTier(jobsReferred);
   const linkedEvents=allEvents.filter(e=>e.connection_id===c.id);
@@ -5089,7 +5090,7 @@ function viewConnection(id){
 }
 // Jobs a connection referred: linked by "Referred by", or their name in the lead's source
 function connReferredLeads(c){
-  const nm=`${c.first_name||''} ${c.last_name||''}`.trim().toLowerCase();
+  const nm=`${dispName(c)}`.trim().toLowerCase();
   return allLeads.filter(l=>l.referrer_id===c.id||(nm&&l.source&&l.source.toLowerCase().includes(nm)));
 }
 function openConnReferrals(id){
@@ -5098,10 +5099,10 @@ function openConnReferrals(id){
   const jobs=connReferredLeads(c).slice().sort((a,b)=>(order[a.status]??9)-(order[b.status]??9)||String(b.job_date||b.created_at||'').localeCompare(String(a.job_date||a.created_at||'')));
   const done=jobs.filter(l=>l.status==='Completed');
   const rev=done.reduce((t,l)=>t+(parseFloat(l.revenue)||0),0);
-  document.getElementById('conn-ref-title').textContent=`Jobs referred by ${`${c.first_name||''} ${c.last_name||''}`.trim()||'this contact'}`;
+  document.getElementById('conn-ref-title').textContent=`Jobs referred by ${`${dispName(c)}`.trim()||'this contact'}`;
   document.getElementById('conn-ref-summary').innerHTML=`<span><b>${jobs.length}</b> job${jobs.length===1?'':'s'}</span><span><b>${done.length}</b> completed</span><span><b>${$m(rev)}</b> revenue</span>`;
   document.getElementById('conn-ref-list').innerHTML=jobs.length?jobs.map(l=>{
-    const name=`${l.first_name||''} ${l.last_name||''}`.trim();
+    const name=`${dispName(l)}`.trim();
     const when=l.status==='Booked'&&l.sched_date?`Booked for ${l.sched_date}`:l.job_date?`Job date ${l.job_date}`:'';
     return`<div class="ref-job" onclick="openReferredJob('${l.id}')">
       <div style="flex:1;min-width:0;"><div style="font-weight:500;font-size:13px;">${esc(name||l.address||'Untitled job')}</div><div style="font-size:12px;color:var(--ink-3);">${esc([l.address&&name?l.address:'',l.service,when].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>
@@ -5120,12 +5121,12 @@ function renderConnections(){
   const fType=document.getElementById('conn-filter-type').value;
   const sortBy=(document.getElementById('conn-sort')||{}).value||'';
   const idx=buildLastContactIndex();
-  let rows=allConnections.filter(c=>{const t=`${c.first_name} ${c.last_name} ${c.company||''} ${c.email||''}`.toLowerCase();return(!search||t.includes(search))&&(!fType||c.contact_type===fType);}).map(c=>({c,lc:connLastContact(c,idx)}));
+  let rows=allConnections.filter(c=>{const t=`${dispName(c)} ${c.company||''} ${c.email||''}`.toLowerCase();return(!search||t.includes(search))&&(!fType||c.contact_type===fType);}).map(c=>({c,lc:connLastContact(c,idx)}));
   if(sortBy==='oldest')rows.sort((a,b)=>(a.lc?a.lc.ts:0)-(b.lc?b.lc.ts:0));
   else if(sortBy==='newest')rows.sort((a,b)=>(b.lc?b.lc.ts:0)-(a.lc?a.lc.ts:0));
   document.getElementById('connections-body').innerHTML=rows.length?rows.map(({c,lc})=>{
     const jobsReferred=connReferredLeads(c).length;
-    return`<tr><td style="font-weight:500;">${esc(`${c.first_name||''} ${c.last_name||''}`.trim())}</td><td>${esc(c.company)||'—'}${c.account_id&&allAccounts.find(a=>a.id===c.account_id)?`<div class="td-muted">Account: ${esc(allAccounts.find(a=>a.id===c.account_id).name)}</div>`:''}</td><td><span class="badge badge-lead">${esc(c.contact_type)||'—'}</span></td><td>${esc(c.phone)||'—'}</td><td style="font-size:12px;">${esc(c.email)||'—'}</td><td>${lastContactCell(lc,true)}</td><td style="font-weight:500;color:var(--teal-500);">${jobsReferred?`<a class="ref-count" title="See referred jobs" onclick="openConnReferrals('${c.id}')">${jobsReferred}</a>`:'0'}</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-3);">${esc(c.notes)||'—'}</td><td><button class="btn btn-sm" onclick="viewConnection('${c.id}')"><i class="ti ti-eye"></i></button></td></tr>`;
+    return`<tr><td style="font-weight:500;">${esc(`${dispName(c)}`.trim())}</td><td>${esc(c.company)||'—'}${c.account_id&&allAccounts.find(a=>a.id===c.account_id)?`<div class="td-muted">Account: ${esc(allAccounts.find(a=>a.id===c.account_id).name)}</div>`:''}</td><td><span class="badge badge-lead">${esc(c.contact_type)||'—'}</span></td><td>${esc(c.phone)||'—'}</td><td style="font-size:12px;">${esc(c.email)||'—'}</td><td>${lastContactCell(lc,true)}</td><td style="font-weight:500;color:var(--teal-500);">${jobsReferred?`<a class="ref-count" title="See referred jobs" onclick="openConnReferrals('${c.id}')">${jobsReferred}</a>`:'0'}</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-3);">${esc(c.notes)||'—'}</td><td><button class="btn btn-sm" onclick="viewConnection('${c.id}')"><i class="ti ti-eye"></i></button></td></tr>`;
   }).join(''):'<tr><td colspan="9" style="text-align:center;color:var(--ink-3);padding:30px;">No contacts yet.</td></tr>';
 }
 
@@ -5136,7 +5137,7 @@ function outToast(msg){const t=document.getElementById('out-toast');if(!t)return
 function outToday(){return new Date().toISOString().split('T')[0];}
 function outAddDays(dateStr,n){const d=new Date((dateStr||outToday())+'T00:00:00');d.setDate(d.getDate()+n);return d.toISOString().split('T')[0];}
 function outShortDate(d){if(!d)return '—';try{return new Date(d+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});}catch(e){return d;}}
-function outName(o){return `${o.first_name||''} ${o.last_name||''}`.trim()||o.company||'(no name)';}
+function outName(o){return `${dispName(o)}`.trim()||o.company||'(no name)';}
 function outIsWaiting(o){return !o.connection_id&&(o.status==='Emailed'||o.status==='Followed up');}
 function outIsDue(o){return outIsWaiting(o)&&!!o.next_followup&&o.next_followup<=outToday();}
 function outBadge(o){const st=o.connection_id?'Replied':o.status;const c=OUTREACH_STATUS_STYLE[st]||OUTREACH_STATUS_STYLE.Emailed;return`<span class="badge" style="background:${c[0]};color:${c[1]};">${o.connection_id?'In Connections':esc(st)}</span>`;}
@@ -5221,7 +5222,7 @@ function renderOutreach(){
     +`<div class="out-stat"><strong>${moved}</strong>Replied → Connections</div>`
     +`<div class="out-stat"><strong>${rate}%</strong>Reply rate</div>`;
   let data=allOutreach.filter(o=>{
-    const t=`${o.first_name||''} ${o.last_name||''} ${o.company||''} ${o.email||''}`.toLowerCase();
+    const t=`${dispName(o)} ${o.company||''} ${o.email||''}`.toLowerCase();
     let statMatch;
     if(fStat==='waiting')statMatch=outIsWaiting(o);
     else if(fStat==='')statMatch=true;
@@ -5287,7 +5288,7 @@ function outFindDuplicate(email,phone,ignoreId){
   const o=allOutreach.find(x=>x.id!==ignoreId&&((e&&outNorm(x.email)===e)||(p&&outPhoneKey(x.phone)===p)));
   if(o)return{label:outName(o),where:o.connection_id?'in Connections':'in Outreach'};
   const c=allConnections.find(x=>(e&&outNorm(x.email)===e)||(p&&outPhoneKey(x.phone)===p));
-  if(c)return{label:`${c.first_name||''} ${c.last_name||''}`.trim(),where:'in Connections'};
+  if(c)return{label:`${dispName(c)}`.trim(),where:'in Connections'};
   return null;
 }
 function outConnectionMatch(email,phone){
@@ -5425,7 +5426,7 @@ function outreachImportPreview(){
   if(!res.total){box.textContent='';go.disabled=true;return;}
   const n=res.items.length;
   box.innerHTML=`<strong>${n}</strong> new contact${n===1?'':'s'} ready to import`+(res.skipped.dup?` · <strong>${res.skipped.dup}</strong> skipped (already in your CRM or repeated in the list)`:'')+(res.skipped.bad?` · <strong>${res.skipped.bad}</strong> skipped (no name, company or email)`:'')+(res.headerFound?'':'<br><span style="color:var(--amber-600);">No column names found in the first row, so I assumed this order: First name, Last name, Company, Type, Email, Phone.</span>')
-    +(n?'<div style="margin-top:6px;color:var(--ink-3);font-size:12px;">First few: '+res.items.slice(0,3).map(i=>esc(`${i.first_name} ${i.last_name}`.trim()+(i.email?' ('+i.email+')':''))).join('; ')+'</div>':'');
+    +(n?'<div style="margin-top:6px;color:var(--ink-3);font-size:12px;">First few: '+res.items.slice(0,3).map(i=>esc(`${dispName(i)}`.trim()+(i.email?' ('+i.email+')':''))).join('; ')+'</div>':'');
   go.disabled=!n;go.innerHTML=`<i class="ti ti-check"></i> Import ${n}`;
 }
 async function outreachImportRun(){
@@ -5468,7 +5469,7 @@ async function setConnectionAccount(connId,acctId){
 }
 async function unlinkConnAccount(connId){
   const c=allConnections.find(x=>x.id===connId);const a=connAccount(c);
-  if(!confirm(`Unlink ${c?`${c.first_name} ${c.last_name}`.trim():'this contact'} from ${a?a.name:'the account'}?\n\nNeither the contact nor the account is deleted.`))return;
+  if(!confirm(`Unlink ${c?`${dispName(c)}`.trim():'this contact'} from ${a?a.name:'the account'}?\n\nNeither the contact nor the account is deleted.`))return;
   if(await setConnectionAccount(connId,null))outToast('Unlinked.');
 }
 function connAccountMatch(c){
@@ -5482,7 +5483,7 @@ async function createAccountFromConnection(connId){
     if(await setConnectionAccount(connId,hit.id))outToast(`Linked to ${hit.name}.`);
     return;
   }
-  const full=`${c.first_name||''} ${c.last_name||''}`.trim();
+  const full=`${dispName(c)}`.trim();
   const ct=String(c.contact_type||'');
   const industry=/hoa/i.test(ct)?'HOA / Community':(/property/i.test(ct)?'Property Management':'');
   closeModal('view-conn');
@@ -5504,7 +5505,7 @@ function openConnAcctLink(connId){
   const c=allConnections.find(x=>x.id===connId);if(!c)return;
   window._linkConnId=connId;
   document.getElementById('cal-search').value='';
-  document.getElementById('cal-summary').textContent=`Choose the account that ${`${c.first_name||''} ${c.last_name||''}`.trim()} works with.`;
+  document.getElementById('cal-summary').textContent=`Choose the account that ${`${dispName(c)}`.trim()} works with.`;
   renderConnAcctLinkList();openModal('conn-acct-link');
 }
 function renderConnAcctLinkList(){
@@ -5522,7 +5523,7 @@ async function pickConnAcct(i){
 function acctContactsHtml(acctId){
   const list=allConnections.filter(c=>c.account_id===acctId);
   return`<div style="margin-top:20px;"><div style="font-size:13px;font-weight:600;margin-bottom:8px;">👤 Contacts (${list.length})</div>`
-    +(list.length?list.map(c=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;" onclick="closeModal('view-account');viewConnection('${c.id}')"><div><div style="font-weight:500;font-size:13px;">${esc(`${c.first_name||''} ${c.last_name||''}`.trim())}</div><div style="font-size:12px;color:var(--ink-3);">${esc([c.contact_type,c.phone,c.email].filter(Boolean).join(' · '))}</div></div><i class="ti ti-chevron-right" style="color:var(--ink-3);"></i></div>`).join('')
+    +(list.length?list.map(c=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;" onclick="closeModal('view-account');viewConnection('${c.id}')"><div><div style="font-weight:500;font-size:13px;">${esc(`${dispName(c)}`.trim())}</div><div style="font-size:12px;color:var(--ink-3);">${esc([c.contact_type,c.phone,c.email].filter(Boolean).join(' · '))}</div></div><i class="ti ti-chevron-right" style="color:var(--ink-3);"></i></div>`).join('')
       :'<div style="color:var(--ink-3);font-size:13px;padding:6px 0;">No contacts linked yet. Open a Connection and choose "Link to existing account."</div>')
     +'</div>';
 }
@@ -5557,7 +5558,7 @@ function leadAccountChanged(){
 
 // ── Quote Builder: link to Account / Connection ─────────────────────────────
 function quoteLeadOptionsHtml(accountId,selectedId){
-  const opt=l=>`<option value="${l.id}">${esc(l.first_name)} ${esc(l.last_name)} — ${esc(l.address)}</option>`;
+  const opt=l=>`<option value="${l.id}">${esc(dispName(l))} — ${esc(l.address)}</option>`;
   const base='<option value="">— Pre-fill from existing lead (optional) —</option>';
   if(!accountId)return base+allLeads.map(opt).join('');
   const mine=allLeads.filter(l=>l.account_id===accountId),others=allLeads.filter(l=>l.account_id!==accountId);
@@ -5567,7 +5568,7 @@ function quoteLeadOptionsHtml(accountId,selectedId){
 function populateQuoteLinks(){
   const as=document.getElementById('quote-account-select'),rs=document.getElementById('quote-referrer-select'),ls=document.getElementById('quote-lead-select');
   if(as){const cur=as.value;as.innerHTML='<option value="">Account (optional)</option>'+allAccounts.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');as.value=cur;}
-  if(rs){const cur=rs.value;rs.innerHTML='<option value="">Referred by (optional)</option>'+allConnections.slice().sort((a,b)=>`${a.first_name||''} ${a.last_name||''}`.localeCompare(`${b.first_name||''} ${b.last_name||''}`)).map(c=>`<option value="${c.id}">${esc(`${c.first_name||''} ${c.last_name||''}`.trim())}${c.company?' — '+esc(c.company):''}</option>`).join('');rs.value=cur;}
+  if(rs){const cur=rs.value;rs.innerHTML='<option value="">Referred by (optional)</option>'+allConnections.slice().sort((a,b)=>`${dispName(a)}`.localeCompare(`${dispName(b)}`)).map(c=>`<option value="${c.id}">${esc(`${dispName(c)}`.trim())}${c.company?' — '+esc(c.company):''}</option>`).join('');rs.value=cur;}
   if(ls){const cur=ls.value;ls.innerHTML=quoteLeadOptionsHtml(as?as.value:'',cur);ls.value=cur;}
 }
 function syncQuoteLinksFromLead(leadId){
@@ -5615,7 +5616,7 @@ function renderReferrals(){
   const referrerData=partners.map(c=>{const jobs=allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length;return{name:`${c.first_name} ${c.last_name}`,jobs};}).sort((a,b)=>b.jobs-a.jobs).slice(0,6);
   const maxJobs=referrerData.length?Math.max(...referrerData.map(r=>r.jobs),1):1;
   document.getElementById('top-referrers').innerHTML=referrerData.length?referrerData.map(r=>`<div class="bar-row"><div class="bar-lbl">${r.name.length>16?r.name.slice(0,14)+'…':r.name}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(8,Math.round((r.jobs/maxJobs)*100))}%">${r.jobs} job${r.jobs!==1?'s':''}</div></div></div>`).join(''):'<div class="empty">No referrals yet</div>';
-  document.getElementById('referrals-body').innerHTML=partners.length?partners.map(c=>{const jobs=allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length;const tier=getReferralTier(jobs);const earned=getBonusEarned(jobs);const paid=+c.bonuses_paid||0;const owed=Math.max(0,earned-paid);const next=jobs<1?`${1-jobs} to Tier 1`:jobs<5?`${5-jobs} to Tier 2`:jobs<10?`${10-jobs} to Tier 3`:jobs<20?`${20-jobs} to Elite`:'Elite ✅';return`<tr><td style="font-weight:500;">${c.first_name} ${c.last_name}<div class="td-muted">${c.company||''}</div></td><td><span class="badge badge-lead">${c.contact_type}</span></td><td style="font-weight:500;color:var(--teal-500);">${jobs}<div class="td-muted">${next}</div></td><td>${tier.label}</td><td style="font-weight:500;">${$m(earned)}</td><td>${$m(paid)}</td><td style="font-weight:600;color:${owed>0?'var(--amber-600)':'var(--green-600)'};">${owed>0?$m(owed):'Paid ✅'}</td><td>${tier.elite?'<span class="badge badge-completed">Elite</span>':jobs>0?'<span class="badge badge-booked">Active</span>':'<span class="badge badge-lead">Pending</span>'}</td><td><button class="btn btn-sm" onclick="viewConnection('${c.id}')"><i class="ti ti-eye"></i></button></td></tr>`;}).join(''):'<tr><td colspan="9" style="text-align:center;color:var(--ink-3);padding:30px;">No referral partners yet.</td></tr>';
+  document.getElementById('referrals-body').innerHTML=partners.length?partners.map(c=>{const jobs=allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length;const tier=getReferralTier(jobs);const earned=getBonusEarned(jobs);const paid=+c.bonuses_paid||0;const owed=Math.max(0,earned-paid);const next=jobs<1?`${1-jobs} to Tier 1`:jobs<5?`${5-jobs} to Tier 2`:jobs<10?`${10-jobs} to Tier 3`:jobs<20?`${20-jobs} to Elite`:'Elite ✅';return`<tr><td style="font-weight:500;">${dispName(c)}<div class="td-muted">${c.company||''}</div></td><td><span class="badge badge-lead">${c.contact_type}</span></td><td style="font-weight:500;color:var(--teal-500);">${jobs}<div class="td-muted">${next}</div></td><td>${tier.label}</td><td style="font-weight:500;">${$m(earned)}</td><td>${$m(paid)}</td><td style="font-weight:600;color:${owed>0?'var(--amber-600)':'var(--green-600)'};">${owed>0?$m(owed):'Paid ✅'}</td><td>${tier.elite?'<span class="badge badge-completed">Elite</span>':jobs>0?'<span class="badge badge-booked">Active</span>':'<span class="badge badge-lead">Pending</span>'}</td><td><button class="btn btn-sm" onclick="viewConnection('${c.id}')"><i class="ti ti-eye"></i></button></td></tr>`;}).join(''):'<tr><td colspan="9" style="text-align:center;color:var(--ink-3);padding:30px;">No referral partners yet.</td></tr>';
 }
 
 // ── Analytics ──────────────────────────────────────────────────────────────
@@ -5629,22 +5630,30 @@ function renderAnalytics(){
   document.getElementById('analytics-metrics').innerHTML=`
     <div class="metric teal"><div class="metric-label">Avg. job value</div><div class="metric-value">${$m(avgJob)}</div></div>
     <div class="metric green"><div class="metric-label">Avg. margin</div><div class="metric-value">${pct(avgMgn)}</div></div>
-    <div class="metric blue"><div class="metric-label">Total customers</div><div class="metric-value">${allLeads.length}</div></div>
+    <div class="metric blue"><div class="metric-label">Total customers</div><div class="metric-value">${getCustomerProfiles().length}</div><div class="metric-sub">${allLeads.length} leads all time</div></div>
     <div class="metric amber"><div class="metric-label">Conversion rate</div><div class="metric-value">${pct(conv)}</div></div>
   `;
   const srcs={};allLeads.forEach(l=>{const s=l.source||'Unknown';if(!srcs[s])srcs[s]={t:0,c:0};srcs[s].t++;if(l.status==='Completed')srcs[s].c++;});
   const srcArr=Object.entries(srcs).sort((a,b)=>b[1].t-a[1].t);const maxSrc=srcArr.length?Math.max(...srcArr.map(([,v])=>v.t)):1;
   document.getElementById('source-chart').innerHTML=srcArr.length?srcArr.map(([s,v])=>{const r=v.t?Math.round((v.c/v.t)*100):0;return`<div class="bar-row"><div class="bar-lbl">${s.length>15?s.slice(0,13)+'…':s}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((v.t/maxSrc)*100)}%">${v.t} leads</div></div><div class="bar-val">${r}% conv</div></div>`;}).join(''):'<div class="empty">No data yet</div>';
-  const svcV={};doneRev.forEach(l=>{
+  // Price by service: one row per individual service, from per-service amounts
+  const svcV={},combined=[];
+  doneRev.forEach(l=>{
     let items=[];try{items=JSON.parse(l.job_line_items||'[]');}catch(e){items=[];}
-    if(items.length){items.forEach(li=>{const s=li.service||'Other';if(!svcV[s])svcV[s]={sum:0,n:0};svcV[s].sum+=(+li.actual_amount||0);svcV[s].n++;});}
-    else{const s=l.service||'Other';if(!svcV[s])svcV[s]={sum:0,n:0};svcV[s].sum+=(+l.revenue||0);svcV[s].n++;}
+    const withAmt=items.filter(li=>(+li.actual_amount||0)>0);
+    const svcs=String(l.service||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const add=(name,amt,qty,unit)=>{const k=name||'Other';if(!svcV[k])svcV[k]={vals:[],per:[],unit:''};svcV[k].vals.push(amt);if((+qty||0)>0&&unit){svcV[k].per.push(amt/(+qty));svcV[k].unit=unit;}};
+    if(withAmt.length)withAmt.forEach(li=>add(li.service,+li.actual_amount,li.qty,li.unit));
+    else if(svcs.length<=1)add(svcs[0]||'Other',+l.revenue||0);
+    else combined.push(l);
   });
-  const svcA=Object.entries(svcV).map(([k,v])=>[k,v.n?v.sum/v.n:0]).sort((a,b)=>b[1]-a[1]);const maxA=svcA.length?svcA[0][1]:1;
-  document.getElementById('avg-chart').innerHTML=svcA.length?svcA.map(([s,v])=>`<div class="bar-row"><div class="bar-lbl">${s.length>17?s.slice(0,15)+'…':s}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((v/maxA)*100)}%">${$m(v)}</div></div></div>`).join(''):'<div class="empty">No completed jobs yet</div>';
-  const clv={};allLeads.forEach(l=>{const k=`${l.first_name} ${l.last_name}`;if(!clv[k])clv[k]={name:k,jobs:0,rev:0,profit:0,last:''};if(countsForRevenue(l)){clv[k].jobs++;clv[k].rev+=(+l.revenue||0);clv[k].profit+=profit(l);if(!clv[k].last||l.job_date>clv[k].last)clv[k].last=l.job_date;}});
-  const clvA=Object.values(clv).filter(c=>c.jobs>0).sort((a,b)=>b.rev-a.rev).slice(0,10);
-  document.getElementById('clv-table').innerHTML=clvA.length?`<div class="table-wrap" style="border:none;"><table><thead><tr><th>Customer</th><th>Jobs</th><th>Revenue</th><th>Profit</th><th>Last job</th></tr></thead><tbody>${clvA.map(c=>`<tr><td style="font-weight:500;">${c.name}</td><td>${c.jobs}</td><td>${$m(c.rev)}</td><td style="color:var(--green-600);font-weight:500;">${$m(c.profit)}</td><td>${c.last||'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed jobs yet</div>';
+  const med=a=>{const b=a.slice().sort((x,y)=>x-y);const m=Math.floor(b.length/2);return b.length%2?b[m]:(b[m-1]+b[m])/2;};
+  const svcA=Object.entries(svcV).map(([k,v])=>({k,n:v.vals.length,avg:v.vals.reduce((x,y)=>x+y,0)/v.vals.length,med:med(v.vals),lo:Math.min(...v.vals),hi:Math.max(...v.vals),per:v.per.length?v.per.reduce((x,y)=>x+y,0)/v.per.length:null,unit:v.unit})).sort((a,b)=>b.n-a.n||b.avg-a.avg);
+  document.getElementById('avg-chart').innerHTML=(svcA.length?`<div class="table-wrap" style="border:none;"><table><thead><tr><th>Service</th><th>Jobs</th><th>Average</th><th>Typical (median)</th><th>Low – high</th><th>Avg per unit</th></tr></thead><tbody>${svcA.map(r=>`<tr><td style="font-weight:500;">${esc(r.k)}</td><td>${r.n}</td><td>${$m(r.avg)}</td><td>${$m(r.med)}</td><td>${$m(r.lo)} – ${$m(r.hi)}</td><td>${r.per!=null?`${$m(r.per)} / ${esc(r.unit)}`:'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed jobs yet</div>')
+    +(combined.length?`<div style="margin-top:12px;padding:10px 12px;background:var(--amber-light);border-radius:var(--r-sm);font-size:13px;"><b>${combined.length} multi-service job${combined.length===1?'':'s'} not counted</b> (${$m(combined.reduce((x,l)=>x+(+l.revenue||0),0))}) because the amount per service isn't entered. Open each and enter what each service sold for under Job financials:<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">${combined.map(l=>`<a class="d2d-link" style="cursor:pointer;" onclick="viewLead('${l.id}')">${esc(dispName(l))}</a>`).join('')}</div></div>`:'');
+  const clvA=getCustomerProfiles().map(c=>{const js=c.jobs.filter(countsForRevenue);return{key:c.key,name:dispName(c),tag:c.tag,jobs:js.length,rev:js.reduce((x,l)=>x+(+l.revenue||0),0),profit:js.reduce((x,l)=>x+profit(l),0),last:js.reduce((x,l)=>!x||(l.job_date||'')>x?l.job_date:x,'')};}).filter(c=>c.jobs>0).sort((a,b)=>b.rev-a.rev).slice(0,10);
+  window._clvKeys=clvA.map(c=>c.key);
+  document.getElementById('clv-table').innerHTML=clvA.length?`<div class="table-wrap" style="border:none;"><table><thead><tr><th>Customer</th><th>Jobs</th><th>Revenue</th><th>Profit</th><th>Last job</th></tr></thead><tbody>${clvA.map((c,i)=>`<tr style="cursor:pointer;" onclick="viewCustomer(window._clvKeys[${i}])"><td style="font-weight:500;"><a style="color:var(--teal-600);">${esc(c.name)}</a>${typeof custTagBadge==='function'&&has1b1?custTagBadge(c.tag):''}</td><td>${c.jobs}</td><td>${$m(c.rev)}</td><td style="color:var(--green-600);font-weight:500;">${$m(c.profit)}</td><td>${esc(c.last||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed jobs yet</div>';
 }
 
 // ── Export ─────────────────────────────────────────────────────────────────
@@ -6227,7 +6236,7 @@ async function saveQuoteToCRM(){
   if(leadId&&!lead) return;
   const acct=acctId?allAccounts.find(a=>a.id===acctId):null;
   const ref=refId?allConnections.find(c=>c.id===refId):null;
-  const refName=ref?`${ref.first_name||''} ${ref.last_name||''}`.trim():'';
+  const refName=ref?`${dispName(ref)}`.trim():'';
   let isNew=false;
   if(!lead){
     const qn=document.getElementById('q-name').value.trim(),qa=document.getElementById('q-addr').value.trim();
@@ -6237,7 +6246,7 @@ async function saveQuoteToCRM(){
     leadId=lead.id;isNew=true;
   }else{
     if(acct&&lead.account_id&&lead.account_id!==acct.id){const cur=allAccounts.find(a=>a.id===lead.account_id);if(!confirm(`This job is currently linked to the account "${cur?cur.name:'(unknown)'}".\n\nChange it to "${acct.name}"?`))return;}
-    if(ref&&lead.referrer_id&&lead.referrer_id!==ref.id){const cur=allConnections.find(c=>c.id===lead.referrer_id);if(!confirm(`This job is currently referred by ${cur?`${cur.first_name||''} ${cur.last_name||''}`.trim():'someone else'}.\n\nChange it to ${refName}?`))return;}
+    if(ref&&lead.referrer_id&&lead.referrer_id!==ref.id){const cur=allConnections.find(c=>c.id===lead.referrer_id);if(!confirm(`This job is currently referred by ${cur?`${dispName(cur)}`.trim():'someone else'}.\n\nChange it to ${refName}?`))return;}
   }
 
   // Capture all quote values
@@ -6329,12 +6338,12 @@ async function saveQuoteToCRM(){
     if(isNew){populateQuoteLinks();document.getElementById('quote-lead-select').value=saved.id;refreshAll();}
 
     if(editingFilename){
-      alert(`Quote updated for ${lead.first_name} ${lead.last_name}!`);
+      alert(`Quote updated for ${dispName(lead)}!`);
       document.getElementById('quote-edit-filename').value='';
       document.getElementById('quote-edit-leadid').value='';
       document.getElementById('quote-edit-banner').style.display='none';
     } else {
-      alert(isNew?`Quote saved, and a new job was created for ${lead.first_name} ${lead.last_name}${acct?' under '+acct.name:''}.\n\nOpen the job's profile → Quote PDF tab to view it.`:`Quote saved to ${lead.first_name} ${lead.last_name}'s record!\n\nOpen their profile → Quote PDF tab to view it.`);
+      alert(isNew?`Quote saved, and a new job was created for ${dispName(lead)}${acct?' under '+acct.name:''}.\n\nOpen the job's profile → Quote PDF tab to view it.`:`Quote saved to ${dispName(lead)}'s record!\n\nOpen their profile → Quote PDF tab to view it.`);
     }
   }catch(e){alert('Save failed: '+e.message);}
 }
@@ -6344,7 +6353,7 @@ function initInvoicePage(){
   const sel=document.getElementById('invoice-lead-select');
   const completed=allLeads.filter(l=>l.status==='Completed'||l.status==='Booked');
   sel.innerHTML='<option value="">— Select completed job to generate invoice —</option>'+
-    completed.map(l=>`<option value="${l.id}">${l.first_name} ${l.last_name} — ${l.address} (${l.job_date||'no date'})</option>`).join('');
+    completed.map(l=>`<option value="${l.id}">${dispName(l)} — ${l.address} (${l.job_date||'no date'})</option>`).join('');
 }
 
 function loadInvoice(){
@@ -6373,7 +6382,7 @@ function loadInvoice(){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
       <div style="background:#faf9f6;padding:12px;border-radius:var(--r-sm);">
         <div style="font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:6px;text-transform:uppercase;">Bill To</div>
-        <div style="font-size:14px;font-weight:600;">${l.first_name} ${l.last_name}</div>
+        <div style="font-size:14px;font-weight:600;">${dispName(l)}</div>
         <div style="font-size:13px;color:var(--ink-2);margin-top:4px;line-height:1.8;">${l.address}<br>${l.phone||''}<br>${l.email||''}</div>
       </div>
       <div style="background:var(--teal-50);padding:12px;border-radius:var(--r-sm);">
@@ -6488,7 +6497,7 @@ function printInvoice(){
 <div class="bill-grid">
   <div class="bill-box left">
     <div class="box-label">Bill To</div>
-    <div class="bill-name">${l.first_name} ${l.last_name}</div>
+    <div class="bill-name">${dispName(l)}</div>
     <div class="bill-info">${l.address}<br>${l.phone||''}<br>${l.email||''}</div>
   </div>
   <div class="bill-box right">
@@ -6546,7 +6555,7 @@ function loadRouteJobs(){
   container.innerHTML=`<div style="font-size:13px;font-weight:500;margin-bottom:8px;">Jobs on this date (${jobs.length}):</div>`+
     jobs.map((l,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--teal-50);border-radius:var(--r-sm);margin-bottom:6px;">
       <div style="width:24px;height:24px;background:var(--teal-600);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;">${i+1}</div>
-      <div style="flex:1;"><div style="font-weight:500;font-size:13px;">${l.first_name} ${l.last_name}</div><div style="font-size:12px;color:var(--ink-3);">${l.address} · ${l.service} · ${l.sched_time||'time TBD'}</div></div>
+      <div style="flex:1;"><div style="font-weight:500;font-size:13px;">${dispName(l)}</div><div style="font-size:12px;color:var(--ink-3);">${l.address} · ${l.service} · ${l.sched_time||'time TBD'}</div></div>
     </div>`).join('');
 }
 
@@ -6572,7 +6581,7 @@ function optimizeRoute(){
     ${sorted.map((l,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--teal-50);border-radius:var(--r-sm);margin-bottom:6px;">
       <div style="width:28px;height:28px;background:var(--teal-600);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">${i+1}</div>
       <div style="flex:1;">
-        <div style="font-weight:500;font-size:13px;">${l.first_name} ${l.last_name}</div>
+        <div style="font-weight:500;font-size:13px;">${dispName(l)}</div>
         <div style="font-size:12px;color:var(--ink-3);">${l.address}</div>
         <div style="font-size:12px;color:var(--ink-3);">${l.service} · ${l.sched_time||'time TBD'} · ${l.sched_duration||'duration TBD'}</div>
       </div>
@@ -6630,7 +6639,7 @@ function renderFollowups(){
     const smsLink=`sms:${(l.phone||'').replace(/\D/g,'')}?body=${encodeURIComponent(msg)}`;
     const emailLink=`mailto:${l.email||''}?subject=${encodeURIComponent('Thank you from Palmetto Pressure Pros!')}&body=${encodeURIComponent(msg)}`;
     return`<tr>
-      <td style="font-weight:500;">${l.first_name} ${l.last_name}<div class="td-muted">${l.phone||''}</div></td>
+      <td style="font-weight:500;">${dispName(l)}<div class="td-muted">${l.phone||''}</div></td>
       <td>${l.job_date||'—'}</td>
       <td style="font-weight:500;color:${status==='overdue'?'var(--red-600)':status==='sent'?'var(--green-600)':'var(--amber-600)'};">${due||'—'}</td>
       <td>${statusBadgeHtml}</td>
@@ -6706,9 +6715,9 @@ function openAddEvent(dateStr,timeStr){
   document.getElementById('ev-notes').value='';
   document.getElementById('ev-del-btn').style.display='none';
   const sel=document.getElementById('ev-lead-id');
-  sel.innerHTML='<option value="">Not linked</option>'+allLeads.map(l=>`<option value="${l.id}">${l.first_name} ${l.last_name}</option>`).join('');
+  sel.innerHTML='<option value="">Not linked</option>'+allLeads.map(l=>`<option value="${l.id}">${dispName(l)}</option>`).join('');
   const csel=document.getElementById('ev-conn-id');
-  csel.innerHTML='<option value="">Not linked</option>'+allConnections.map(c=>`<option value="${c.id}">${c.first_name} ${c.last_name}${c.company?' — '+c.company:''}</option>`).join('');
+  csel.innerHTML='<option value="">Not linked</option>'+allConnections.map(c=>`<option value="${c.id}">${dispName(c)}${c.company?' — '+c.company:''}</option>`).join('');
   openModal('event');
 }
 
@@ -6727,9 +6736,9 @@ function viewEvent(id){
   document.getElementById('ev-notes').value=e.notes||'';
   document.getElementById('ev-del-btn').style.display='inline-flex';
   const sel=document.getElementById('ev-lead-id');
-  sel.innerHTML='<option value="">Not linked</option>'+allLeads.map(l=>`<option value="${l.id}" ${l.id===e.lead_id?'selected':''}>${l.first_name} ${l.last_name}</option>`).join('');
+  sel.innerHTML='<option value="">Not linked</option>'+allLeads.map(l=>`<option value="${l.id}" ${l.id===e.lead_id?'selected':''}>${dispName(l)}</option>`).join('');
   const csel=document.getElementById('ev-conn-id');
-  csel.innerHTML='<option value="">Not linked</option>'+allConnections.map(c=>`<option value="${c.id}" ${c.id===e.connection_id?'selected':''}>${c.first_name} ${c.last_name}${c.company?' — '+c.company:''}</option>`).join('');
+  csel.innerHTML='<option value="">Not linked</option>'+allConnections.map(c=>`<option value="${c.id}" ${c.id===e.connection_id?'selected':''}>${dispName(c)}${c.company?' — '+c.company:''}</option>`).join('');
   openModal('event');
 }
 
@@ -6805,7 +6814,7 @@ function getCustomerProfiles(){
   // Group completed leads by phone number (primary key) or name
   const profiles={};
   allLeads.filter(l=>l.status==='Completed').forEach(l=>{
-    const key=l.phone?l.phone.replace(/\D/g,''):`${l.first_name}_${l.last_name}`;
+    const key=l.phone?l.phone.replace(/\D/g,''):(`${l.first_name||''}${l.last_name||''}`.trim()?`${l.first_name}_${l.last_name}`:'id_'+l.id);
     if(!profiles[key]){
       profiles[key]={
         key, first_name:l.first_name, last_name:l.last_name,
@@ -6827,7 +6836,7 @@ function renderCustomers(){
   const fTag=document.getElementById('cust-tag')?.value||'';
   const profiles=getCustomerProfiles().filter(c=>{
     if(fTag&&c.tag!==fTag)return false;
-    const t=`${c.first_name} ${c.last_name} ${c.phone||''} ${c.address||''} ${c.email||''}`.toLowerCase();
+    const t=`${dispName(c)} ${c.phone||''} ${c.address||''} ${c.email||''}`.toLowerCase();
     return !search||t.includes(search);
   });
 
@@ -6838,7 +6847,7 @@ function renderCustomers(){
     const groupId='cg-'+c.key.replace(/\W/g,'');
     const nameCell=`<div style="display:flex;align-items:center;gap:8px;">
       ${multi?`<span style="background:var(--green-600);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;">${uniqueAddresses.length}</span>`:''}
-      <div><div style="font-weight:500;">${c.first_name} ${c.last_name} ${custTagBadge(c.tag)}</div></div>
+      <div><div style="font-weight:500;">${dispName(c)} ${custTagBadge(c.tag)}</div></div>
     </div>`;
     return`<tr style="${multi?'cursor:pointer;background:var(--teal-50);':''}" onclick="${multi?`toggleCustGroup('${groupId}')`:''}>">
       <td>${nameCell}</td>
@@ -6876,7 +6885,7 @@ function viewCustomer(key){
   const profiles=getCustomerProfiles();
   const c=profiles.find(p=>p.key===key); if(!c) return;
   viewingCustomerKey=key;
-  document.getElementById('view-cust-title').textContent=`${c.first_name} ${c.last_name}`;
+  document.getElementById('view-cust-title').textContent=`${dispName(c)}`;
   // Reset tabs
   document.querySelectorAll('#modal-view-customer .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
   document.getElementById('cust-tab-info').style.display='block';
@@ -6886,7 +6895,7 @@ function viewCustomer(key){
   document.getElementById('cust-tab-info').innerHTML=`
     <div class="record-section"><div class="record-section-title">Contact information</div>
       <div class="record-grid">
-        <div class="record-field"><div class="lbl">Name</div><div class="val" style="font-weight:500;">${c.first_name} ${c.last_name}</div></div>
+        <div class="record-field"><div class="lbl">Name</div><div class="val" style="font-weight:500;">${dispName(c)}</div></div>
         <div class="record-field"><div class="lbl">Phone</div><div class="val">${c.phone||'—'}</div></div>
         <div class="record-field"><div class="lbl">Email</div><div class="val">${c.email||'—'}</div></div>
         <div class="record-field"><div class="lbl">Address</div><div class="val">${c.address||'—'}</div></div>
@@ -6993,7 +7002,7 @@ function searchExistingCustomers(){
   const q=(document.getElementById('existing-cust-search').value||'').toLowerCase();
   const profiles=getCustomerProfiles();
   const results=q?profiles.filter(c=>{
-    const t=`${c.first_name} ${c.last_name} ${c.phone||''} ${c.address||''}`.toLowerCase();
+    const t=`${dispName(c)} ${c.phone||''} ${c.address||''}`.toLowerCase();
     return t.includes(q);
   }):profiles;
   const container=document.getElementById('existing-cust-results');
@@ -7004,7 +7013,7 @@ function searchExistingCustomers(){
   container.innerHTML=results.map(c=>`
     <div onclick="selectExistingCustomer('${c.key}')" style="padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center;transition:background .1s;" onmouseover="this.style.background='var(--teal-50)'" onmouseout="this.style.background=''">
       <div>
-        <div style="font-weight:500;font-size:13px;">${c.first_name} ${c.last_name}</div>
+        <div style="font-weight:500;font-size:13px;">${dispName(c)}</div>
         <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">${c.phone||''} · ${c.address}</div>
       </div>
       <div style="text-align:right;">
@@ -7255,7 +7264,7 @@ function addMapMarker(lead,lat,lng){
   const marker=L.circleMarker([jlat,jlng],{radius:r,fillColor:color,color:'#fff',weight:2,opacity:1,fillOpacity:0.9});
   marker.bindTooltip(
     `<div style="font-family:Helvetica;min-width:160px;padding:2px;">
-      <div style="font-weight:600;font-size:13px;">${lead.first_name} ${lead.last_name}</div>
+      <div style="font-weight:600;font-size:13px;">${dispName(lead)}</div>
       <div style="font-size:11px;color:#666;margin-top:2px;">${lead.service||'—'}</div>
       <div style="margin-top:4px;"><span style="background:${color};color:#fff;padding:2px 7px;border-radius:10px;font-size:10px;">${lead.status}</span></div>
       ${lead.job_date?`<div style="font-size:11px;color:#888;margin-top:3px;">${lead.job_date}</div>`:''}
@@ -7311,7 +7320,7 @@ function renderRecurring(){
   const search=(document.getElementById('recurring-search')?.value||'').toLowerCase();
   const fStatus=document.getElementById('recurring-filter-status')?.value||'';
   const data=allRecurring.filter(r=>{
-    const t=`${r.first_name} ${r.last_name} ${r.address||''} ${r.service||''}`.toLowerCase();
+    const t=`${dispName(r)} ${r.address||''} ${r.service||''}`.toLowerCase();
     return(!search||t.includes(search))&&(!fStatus||r.status===fStatus);
   });
 
@@ -7336,7 +7345,7 @@ function renderRecurring(){
     const statusBadge=r.status==='Active'?'<span class="badge badge-completed">Active</span>':r.status==='Paused'?'<span class="badge badge-quoted">Paused</span>':'<span class="badge badge-lost">Cancelled</span>';
     const nextDisplay=next?`<span style="font-weight:600;color:${next<today?'var(--red-600)':'var(--teal-600)'};">${next}${overdueBool?' ⚠️':''}</span>`:'<span style="color:var(--ink-3);">Not scheduled</span>';
     return`<tr>
-      <td><div style="font-weight:500;">${r.first_name} ${r.last_name}</div><div class="td-muted">${r.frequency||'—'}</div></td>
+      <td><div style="font-weight:500;">${dispName(r)}</div><div class="td-muted">${r.frequency||'—'}</div></td>
       <td style="font-size:12px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.service||'—'}</td>
       <td><span style="background:var(--teal-50);color:var(--teal-700);padding:3px 8px;border-radius:12px;font-size:12px;font-weight:500;">${r.frequency||'—'}</span></td>
       <td style="font-weight:500;">${$m(r.rate_per_visit)}</td>
@@ -7444,7 +7453,7 @@ async function deleteRecurring(id){
 function viewRecurring(id){
   const rec=allRecurring.find(r=>r.id===id); if(!rec) return;
   viewingRecId=id;
-  document.getElementById('view-rec-title').textContent=`${rec.first_name} ${rec.last_name}`;
+  document.getElementById('view-rec-title').textContent=`${dispName(rec)}`;
   document.querySelectorAll('#modal-view-recurring .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
   ['overview','schedule','quote','contract','comms','joblog'].forEach(t=>{document.getElementById('rec-tab-'+t).style.display=t==='overview'?'block':'none';});
   renderRecOverview(rec);
@@ -7494,7 +7503,7 @@ function renderRecOverview(rec){
     </div>
     <div class="record-section"><div class="record-section-title">Contact & contract info</div>
       <div class="record-grid">
-        <div class="record-field"><div class="lbl">Name</div><div class="val" style="font-weight:500;">${rec.first_name} ${rec.last_name}</div></div>
+        <div class="record-field"><div class="lbl">Name</div><div class="val" style="font-weight:500;">${dispName(rec)}</div></div>
         <div class="record-field"><div class="lbl">Status</div><div class="val">${rec.status==='Active'?'<span class="badge badge-completed">Active</span>':rec.status==='Paused'?'<span class="badge badge-quoted">Paused</span>':'<span class="badge badge-lost">Cancelled</span>'}</div></div>
         <div class="record-field"><div class="lbl">Phone</div><div class="val">${rec.phone||'—'}</div></div>
         <div class="record-field"><div class="lbl">Email</div><div class="val">${rec.email||'—'}</div></div>
@@ -7851,7 +7860,7 @@ function searchImportRecurring(){
   // From customers (completed jobs grouped by phone)
   const profiles=getCustomerProfiles();
   profiles.forEach(c=>{
-    const t=`${c.first_name} ${c.last_name} ${c.phone||''} ${c.address||''}`.toLowerCase();
+    const t=`${dispName(c)} ${c.phone||''} ${c.address||''}`.toLowerCase();
     if(!q||t.includes(q)) results.push({
       type:'customer', label:'Customer',
       first_name:c.first_name, last_name:c.last_name,
@@ -7862,7 +7871,7 @@ function searchImportRecurring(){
 
   // From active leads
   allLeads.filter(l=>l.status!=='Completed').forEach(l=>{
-    const t=`${l.first_name} ${l.last_name} ${l.phone||''} ${l.address||''}`.toLowerCase();
+    const t=`${dispName(l)} ${l.phone||''} ${l.address||''}`.toLowerCase();
     if(!q||t.includes(q)) results.push({
       type:'lead', label:l.status,
       first_name:l.first_name, last_name:l.last_name,
@@ -7880,7 +7889,7 @@ function searchImportRecurring(){
   container.innerHTML=results.slice(0,20).map((r,i)=>`
     <div onclick="selectImportRecurring(${i})" data-idx="${i}" style="padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center;transition:background .1s;" onmouseover="this.style.background='var(--teal-50)'" onmouseout="this.style.background=''">
       <div>
-        <div style="font-weight:500;font-size:13px;">${r.first_name} ${r.last_name}</div>
+        <div style="font-weight:500;font-size:13px;">${dispName(r)}</div>
         <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">${r.subtitle}</div>
       </div>
       <span class="badge badge-${r.type==='customer'?'completed':'lead'}" style="flex-shrink:0;">${r.label}</span>
@@ -8437,7 +8446,7 @@ async function renderMap(){
       const jlng=coords.lng+(Math.random()-0.5)*0.0003;
       const marker=L.circleMarker([jlat,jlng],{radius:10,fillColor:'#f97316',color:'#fff',weight:2,opacity:1,fillOpacity:0.95});
       marker.bindTooltip(`<div style="font-family:-apple-system,sans-serif;min-width:160px;">
-        <div style="font-weight:600;font-size:13px;">${rec.first_name} ${rec.last_name}</div>
+        <div style="font-weight:600;font-size:13px;">${dispName(rec)}</div>
         <div style="font-size:11px;color:#666;margin-top:2px;">${rec.service||'—'} · ${rec.frequency}</div>
         <div style="font-size:11px;margin-top:3px;"><span style="background:#f97316;color:#fff;padding:1px 6px;border-radius:10px;font-size:10px;">Recurring</span></div>
         <div style="font-size:10px;color:#aaa;margin-top:2px;">${rec.address}</div>
@@ -8666,8 +8675,8 @@ function viewAccount(id){
 async function openAssignLocation(accountId){
   const modal=document.createElement('div');
   const options=[
-    ...allLeads.filter(l=>!l.account_id).map(l=>({type:'lead',id:l.id,label:`${l.first_name} ${l.last_name}`,sub:l.address||'',status:l.status})),
-    ...allRecurring.filter(r=>!r.account_id).map(r=>({type:'rec',id:r.id,label:`${r.first_name} ${r.last_name}`,sub:r.address||'',status:'Recurring'}))
+    ...allLeads.filter(l=>!l.account_id).map(l=>({type:'lead',id:l.id,label:`${dispName(l)}`,sub:l.address||'',status:l.status})),
+    ...allRecurring.filter(r=>!r.account_id).map(r=>({type:'rec',id:r.id,label:`${dispName(r)}`,sub:r.address||'',status:'Recurring'}))
   ];
   modal.innerHTML=`<div class="overlay open" id="modal-assign-loc" style="z-index:10001;">
     <div class="modal">
@@ -8946,7 +8955,7 @@ function renderImportAccountList(){
   // Leads
   if(_importAcctTab==='all'||_importAcctTab==='leads'){
     allLeads.forEach(l=>{
-      const name=`${l.first_name} ${l.last_name}`;
+      const name=`${dispName(l)}`;
       const biz=l.business_name||'';
       if(matchQ(name)||matchQ(biz)||matchQ(l.address||'')||matchQ(l.phone||'')){
         results.push({
@@ -8963,7 +8972,7 @@ function renderImportAccountList(){
   // Recurring
   if(_importAcctTab==='all'||_importAcctTab==='recurring'){
     allRecurring.forEach(r=>{
-      const name=`${r.first_name} ${r.last_name}`;
+      const name=`${dispName(r)}`;
       const biz=r.business_name||'';
       if(matchQ(name)||matchQ(biz)||matchQ(r.address||'')||matchQ(r.phone||'')){
         results.push({
@@ -8981,7 +8990,7 @@ function renderImportAccountList(){
   if(_importAcctTab==='all'||_importAcctTab==='customers'){
     const profiles=getCustomerProfiles();
     profiles.forEach(c=>{
-      if(matchQ(`${c.first_name} ${c.last_name}`)||matchQ(c.phone||'')||matchQ(c.address||'')){
+      if(matchQ(`${dispName(c)}`)||matchQ(c.phone||'')||matchQ(c.address||'')){
         results.push({
           source:'Customer', color:'var(--green-600)', bg:'var(--green-light)',
           name:`${c.first_name} ${c.last_name}`,
@@ -9012,7 +9021,7 @@ function renderImportAccountList(){
   // Connections
   if(_importAcctTab==='all'||_importAcctTab==='connections'){
     allConnections.forEach(c=>{
-      const name=`${c.first_name} ${c.last_name}`;
+      const name=`${dispName(c)}`;
       if(matchQ(name)||matchQ(c.company||'')||matchQ(c.phone||'')){
         results.push({
           source:'Connection', color:'#7c3aed', bg:'#f5f3ff',
@@ -9067,7 +9076,7 @@ function renderContactPicker(){
 
   // Connections (most relevant for primary contacts)
   allConnections.forEach(c=>{
-    const name=`${c.first_name} ${c.last_name}`;
+    const name=`${dispName(c)}`;
     if(matchQ(name)||matchQ(c.company||'')||matchQ(c.phone||'')){
       results.push({label:name,sub:(c.company?c.company+' · ':'')+c.contact_type,phone:c.phone||'',email:c.email||'',source:'Connection',color:'#7c3aed',bg:'#f5f3ff'});
     }
@@ -9075,7 +9084,7 @@ function renderContactPicker(){
 
   // Leads
   allLeads.forEach(l=>{
-    const name=`${l.first_name} ${l.last_name}`;
+    const name=`${dispName(l)}`;
     if(matchQ(name)||matchQ(l.business_name||'')||matchQ(l.phone||'')){
       results.push({label:name,sub:(l.business_name?l.business_name+' · ':'')+l.status,phone:l.phone||'',email:l.email||'',source:'Lead',color:'var(--blue-600)',bg:'var(--blue-light)'});
     }
@@ -9083,7 +9092,7 @@ function renderContactPicker(){
 
   // Customers
   getCustomerProfiles().forEach(c=>{
-    const name=`${c.first_name} ${c.last_name}`;
+    const name=`${dispName(c)}`;
     if(matchQ(name)||matchQ(c.phone||'')){
       results.push({label:name,sub:`Customer · ${c.phone||''}`,phone:c.phone||'',email:c.email||'',source:'Customer',color:'var(--green-600)',bg:'var(--green-light)'});
     }
@@ -9091,7 +9100,7 @@ function renderContactPicker(){
 
   // Recurring contacts
   allRecurring.forEach(r=>{
-    const name=`${r.first_name} ${r.last_name}`;
+    const name=`${dispName(r)}`;
     if(matchQ(name)||matchQ(r.business_name||'')||matchQ(r.phone||'')){
       results.push({label:name,sub:(r.business_name?r.business_name+' · ':'')+'Recurring',phone:r.phone||'',email:r.email||'',source:'Recurring',color:'#ea580c',bg:'#fff7ed'});
     }
@@ -9153,7 +9162,7 @@ function addAnotherAddress(){
   modal.innerHTML=`<div class="overlay open" id="modal-add-addr-choice" style="z-index:10001;">
     <div class="modal">
       <div class="modal-head"><h2>Add another address</h2><button class="btn btn-sm" onclick="document.getElementById('modal-add-addr-choice').remove()"><i class="ti ti-x"></i></button></div>
-      <p style="font-size:13px;color:var(--ink-3);margin-bottom:16px;">Adding a new property for <strong>${lead.first_name} ${lead.last_name}</strong>.</p>
+      <p style="font-size:13px;color:var(--ink-3);margin-bottom:16px;">Adding a new property for <strong>${dispName(lead)}</strong>.</p>
       <div style="display:grid;gap:10px;">
         <button class="btn btn-primary" onclick="document.getElementById('modal-add-addr-choice').remove();openAddressLead('${lead.id}',true)" style="padding:14px;font-size:14px;">
           <i class="ti ti-copy"></i> Pre-fill with same contact info<br><span style="font-size:11px;font-weight:400;opacity:.8;">Same name, phone, email — just change the address</span>
