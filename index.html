@@ -494,6 +494,7 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="nav-section">Reports</div>
       <div class="nav-item" data-page="analytics" onclick="nav(this)"><i class="ti ti-chart-bar"></i><span>Analytics</span></div>
       <div class="nav-item" data-page="reports" onclick="nav(this)"><i class="ti ti-report-analytics"></i><span>Reports</span></div>
+      <div class="nav-item" data-page="incidents" onclick="nav(this)"><i class="ti ti-alert-triangle"></i><span>Incidents</span></div>
       <div class="nav-item" data-page="map" onclick="nav(this)"><i class="ti ti-map-2"></i><span>Territory Map</span></div>
       <div class="nav-item" data-page="research" onclick="nav(this)"><i class="ti ti-clipboard-list"></i><span>Research</span></div>
       <div class="nav-item" data-page="d2d" onclick="nav(this)"><i class="ti ti-door"></i><span>Door-to-Door</span></div>
@@ -542,6 +543,7 @@ tbody tr:hover td{background:#faf9f6;}
         <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
           <button class="btn btn-primary" onclick="openAddLead()"><i class="ti ti-plus"></i> New lead</button>
           <button class="btn" onclick="openExistingCustomerLead()" style="background:var(--teal-50);color:var(--teal-700);border-color:var(--teal-300);"><i class="ti ti-user-search"></i> Existing customer</button>
+          <button class="btn" id="assign-owners-btn" onclick="openAssignOwners()"><i class="ti ti-user-check"></i> Assign owners</button>
           <div style="flex:1;"></div>
           <input type="text" id="search" placeholder="Search name, address, phone..." oninput="renderLeads()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);min-width:220px;">
           <select id="f-status" onchange="renderLeads()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
@@ -549,10 +551,13 @@ tbody tr:hover td{background:#faf9f6;}
           </select>
           <select id="f-source" onchange="renderLeads()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
             <option value="">All sources</option><option>Website Form</option><option>Referral</option><option>Realtor</option>
-            <option>HOA</option><option>Property Manager</option><option>Social Media</option><option>Direct Outreach</option><option>Door-to-door</option><option>Neighbor of Client</option><option>Other</option>
+            <option>HOA</option><option>Property Manager</option><option>Social Media</option><option>Instagram</option><option>Facebook</option><option>TikTok</option><option>Google Ads</option><option>Meta Ads</option><option>Flyer / Door hanger</option><option>Direct Outreach</option><option>Door-to-door</option><option>Neighbor of Client</option><option>Other</option>
           </select>
           <select id="f-ptype" onchange="renderLeads()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
-            <option value="">All properties</option><option>Residential</option><option>Commercial</option>
+            <option value="">All properties</option><option>Residential</option><option>Commercial</option><option>Government</option>
+          </select>
+          <select id="f-owner" onchange="renderLeads()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
+            <option value="">All owners</option><option>Jack</option><option>Charlie</option><option>Tanner</option><option value="__general">General (no owner)</option>
           </select>
           <select id="f-account" onchange="renderLeads()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
             <option value="">All accounts</option>
@@ -586,6 +591,7 @@ tbody tr:hover td{background:#faf9f6;}
       <div id="pg-customers" class="page-content" style="display:none;">
         <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
           <input type="text" id="cust-search" placeholder="Search name, address, phone..." oninput="renderCustomers()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);min-width:220px;">
+          <select id="cust-tag" onchange="renderCustomers()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);"><option value="">All customers</option><option>New</option><option>Repeat</option><option>Recurring</option><option>Lapsed</option></select>
         </div>
         <div class="table-wrap">
           <table><thead><tr><th>Customer</th><th>Address</th><th>Phone</th><th>Email</th><th>Jobs</th><th>Total Revenue</th><th>Last Job</th><th></th></tr></thead>
@@ -1258,6 +1264,20 @@ tbody tr:hover td{background:#faf9f6;}
         </table></div>
       </div>
 
+      <!-- INCIDENTS -->
+      <div id="pg-incidents" class="page-content" style="display:none;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+          <button class="btn btn-primary" onclick="openIncident()"><i class="ti ti-plus"></i> Log incident</button>
+          <div style="flex:1;"></div>
+          <select id="inc-filter" onchange="renderIncidents()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);"><option value="">All incidents</option><option value="claim">Claim filed</option><option value="noclaim">No claim</option></select>
+        </div>
+        <div id="inc-missing" style="display:none;" class="card"></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Date</th><th>Type</th><th>Job</th><th>What happened</th><th>Reported by</th><th>Claim</th><th></th></tr></thead>
+          <tbody id="incidents-body"></tbody>
+        </table></div>
+      </div>
+
       <!-- EMBED -->
       <div id="pg-embed" class="page-content" style="display:none;">
         <div class="card" style="margin-bottom:16px;">
@@ -1298,6 +1318,7 @@ tbody tr:hover td{background:#faf9f6;}
         <select id="f-property-type" onchange="toggleCommercialFields()">
           <option value="Residential">Residential</option>
           <option value="Commercial">Commercial</option>
+          <option value="Government">Government</option>
         </select>
       </div>
       <div class="field" id="f-business-name-wrap" style="display:none;">
@@ -1344,7 +1365,7 @@ tbody tr:hover td{background:#faf9f6;}
       </div>
       <div class="field">
         <label>Lead source</label>
-        <select id="f-src" onchange="toggleReferralField()"><option value="Website Form">Website Form</option><option value="Referral">Referral</option><option value="Realtor">Realtor</option><option value="HOA">HOA</option><option value="Property Manager">Property Manager</option><option value="Social Media">Social Media</option><option value="Direct Outreach">Direct Outreach</option><option value="Door-to-door">Door-to-door</option><option value="Neighbor of Client">Neighbor of Client</option><option value="Other">Other</option></select>
+        <select id="f-src" onchange="toggleReferralField()"><option value="Website Form">Website Form</option><option value="Referral">Referral</option><option value="Realtor">Realtor</option><option value="HOA">HOA</option><option value="Property Manager">Property Manager</option><option value="Social Media">Social Media</option><option value="Instagram">Instagram</option><option value="Facebook">Facebook</option><option value="TikTok">TikTok</option><option value="Google Ads">Google Ads</option><option value="Meta Ads">Meta Ads</option><option value="Flyer / Door hanger">Flyer / Door hanger</option><option value="Direct Outreach">Direct Outreach</option><option value="Door-to-door">Door-to-door</option><option value="Neighbor of Client">Neighbor of Client</option><option value="Other">Other</option></select>
       </div>
       <div class="field span2" id="referral-link-field" style="display:none;">
         <label>Referred by (link to contact)</label>
@@ -1355,6 +1376,7 @@ tbody tr:hover td{background:#faf9f6;}
         <select id="f-account-id" onchange="leadAccountChanged()"><option value="">None</option></select>
         <div style="font-size:11px;color:var(--ink-3);margin-top:4px;">Use this when the job is for a paying business or property group. Leave it as None for regular residential and referral jobs.</div>
       </div>
+      <div class="field span2 p1b1-only"><label>Lead owner</label><div class="d2d-checks" id="f-owner-boxes"></div><div style="font-size:11px;color:var(--ink-3);">Who gets credit for this lead. None or all three = General.</div></div>
       <div class="field"><label>Status</label><select id="f-stat" onchange="toggleStatusSections()"><option>Lead</option><option>Quoted</option><option>Booked</option><option>Completed</option><option>Lost</option></select></div>
       <div class="field"><label>Quote ($)</label><input id="f-quote" type="number" step="0.01" placeholder="0.00"></div>
       <div class="field"><label>Job date</label><input id="f-date" type="date"><div style="font-size:11px;color:var(--ink-3);">The day the work is done.</div></div>
@@ -1374,6 +1396,7 @@ tbody tr:hover td{background:#faf9f6;}
         <div class="field" id="f-quote-visit-wrap"><label>In-person date and time</label>
           <div style="display:flex;gap:8px;"><input id="f-quote-date" type="date" style="flex:1;min-width:0;"><input id="f-quote-time" type="time" style="flex:1;min-width:0;"></div>
           <div style="font-size:11px;color:var(--ink-3);">Shows on the Calendar once a date is set.</div></div>
+        <div class="field span2 p1b1-only"><label>Quoted by</label><div class="d2d-checks" id="f-quotedby-boxes"></div><div style="font-size:11px;color:var(--ink-3);" id="f-quoted-at-note">Quote date is set automatically the first time this lead is saved as Quoted. Left blank = the lead owner.</div></div>
       </div>
     </div>
 
@@ -1416,6 +1439,11 @@ tbody tr:hover td{background:#faf9f6;}
         <div class="field"><label>Other expenses ($)</label><input id="f-oth" type="number" step="0.01" placeholder="0.00" oninput="calcProfit()"></div>
       </div>
       <div class="profit-preview" id="profit-preview"></div>
+      <div class="form-grid p1b1-only" style="margin-top:10px;">
+        <div class="field"><label>Review</label><label class="d2d-check"><input type="checkbox" id="f-review-received"> Client left a review</label></div>
+        <div class="field"><label>Redo of an earlier job?</label><select id="f-redo-of"><option value="">No, not a redo</option></select></div>
+        <div class="field span2"><label>Any incident on this job?</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn btn-sm" onclick="openIncidentForLead()"><i class="ti ti-alert-triangle"></i> Log an incident</button><span id="f-incident-note" style="font-size:12px;color:var(--ink-3);">Property damage, injury, vehicle or equipment problem.</span></div></div>
+      </div>
     </div>
     <div id="f-contacts-section" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -1747,6 +1775,8 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="field"><label>Phone</label><input id="c-phone" placeholder="(843) 555-0100" oninput="formatPhone(this)"></div>
       <div class="field"><label>Email</label><input id="c-email" placeholder="sarah@compass.com"></div>
       <div class="field"><label>Last contact (call, meeting, in person)</label><input id="c-lastcontact" type="date"></div>
+      <div class="field p1b1-only"><label>Relationship stage</label><select id="c-stage"><option>New</option><option>Contacted</option><option>Talking</option><option>Partner</option></select><div style="font-size:11px;color:var(--ink-3);">Contacted = first email or call. Talking = real back-and-forth.</div></div>
+      <div class="field p1b1-only"><label>Owner</label><div class="d2d-checks" id="c-owner-boxes"></div></div>
       <div class="field"><label>Referral partner?</label><select id="c-referral"><option value="no">No</option><option value="yes">Yes — enrolled in referral program</option></select></div>
       <div class="field"><label>Bonuses paid out ($)</label><input id="c-paid" type="number" step="0.01" placeholder="0.00"></div>
       <div class="field span2"><label>Notes</label><textarea id="c-notes" placeholder="How you met, what they specialize in, follow-up reminders..."></textarea></div>
@@ -2136,11 +2166,56 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="field"><label>Phone</label><input id="acct-phone" placeholder="(843) 555-0100" oninput="formatPhone(this)"></div>
       <div class="field"><label>Email</label><input id="acct-email" placeholder="contact@business.com"></div>
       <div class="field"><label>Website</label><input id="acct-website" placeholder="www.business.com"></div>
+      <div class="field p1b1-only"><label>Account type</label><select id="acct-type"><option value="">Select...</option><option>Customer</option><option>Partner</option><option>Property management</option><option>Vendor</option><option>Other</option></select></div>
+      <div class="field p1b1-only"><label>Account owner</label><div class="d2d-checks" id="acct-owner-boxes"></div><div style="font-size:11px;color:var(--ink-3);">Calls from this account's numbers credit the owner. None = General.</div></div>
       <div class="field"><label>Notes</label><textarea id="acct-notes" placeholder="Key info about this account..."></textarea></div>
     </div>
     <div class="modal-foot">
       <button class="btn" onclick="closeModal('account')">Cancel</button>
       <button class="btn btn-primary" onclick="saveAccount()"><i class="ti ti-check"></i> Save account</button>
+    </div>
+  </div>
+</div>
+
+<!-- INCIDENT MODAL -->
+<div class="overlay" id="modal-incident">
+  <div class="modal" style="width:620px;">
+    <div class="modal-head"><h2 id="modal-incident-title">Log incident</h2><button class="btn btn-sm" onclick="closeModal('incident')"><i class="ti ti-x"></i></button></div>
+    <input type="hidden" id="inc-id">
+    <div class="form-grid">
+      <div class="field"><label>Date *</label><input id="inc-date" type="date"></div>
+      <div class="field"><label>Type *</label><select id="inc-type"><option>Property damage</option><option>Injury</option><option>Vehicle</option><option>Equipment</option><option>Other</option></select></div>
+      <div class="field span2"><label>Job</label><select id="inc-lead"><option value="">Not tied to a job</option></select></div>
+      <div class="field span2"><label>What happened *</label><textarea id="inc-desc" placeholder="What happened, where, and what was done about it"></textarea></div>
+      <div class="field"><label>Reported by</label><select id="inc-reported"><option value="">Select...</option><option>Jack</option><option>Charlie</option><option>Tanner</option></select></div>
+      <div class="field"><label>Claim filed?</label><select id="inc-claim" onchange="incClaimToggle()"><option value="no">No</option><option value="yes">Yes</option></select></div>
+      <div class="field inc-claim-f"><label>Claim date</label><input id="inc-claim-date" type="date"></div>
+      <div class="field inc-claim-f"><label>Insurer</label><input id="inc-insurer" placeholder="Insurance company"></div>
+      <div class="field inc-claim-f"><label>Claim status</label><select id="inc-claim-status"><option>Open</option><option>Paid</option><option>Denied</option><option>Closed</option></select></div>
+      <div class="field span2"><label>Notes</label><textarea id="inc-notes" placeholder="Follow-up, costs, who was told"></textarea></div>
+    </div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:8px;">Safety counts every incident. Insurance counts only the ones with a claim filed. Photos: add them to the job's Photos tab for now.</div>
+    <div class="modal-foot">
+      <button class="btn btn-danger btn-sm" id="inc-del-btn" style="margin-right:auto;display:none;" onclick="deleteIncident()"><i class="ti ti-trash"></i> Delete</button>
+      <button class="btn" onclick="closeModal('incident')">Cancel</button>
+      <button class="btn btn-primary" id="inc-save-btn" onclick="saveIncident()"><i class="ti ti-check"></i> Save incident</button>
+    </div>
+  </div>
+</div>
+
+<!-- ASSIGN OWNERS MODAL -->
+<div class="overlay" id="modal-assign">
+  <div class="modal" style="width:680px;">
+    <div class="modal-head"><h2>Assign lead owners</h2><button class="btn btn-sm" onclick="closeModal('assign')"><i class="ti ti-x"></i></button></div>
+    <div style="font-size:13px;color:var(--ink-2);margin-bottom:10px;">Leads with no owner count in the General row. Tick leads, pick an owner, then Assign.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+      <label class="d2d-check"><input type="checkbox" id="assign-all" onchange="document.querySelectorAll('.assign-pick').forEach(c=>c.checked=this.checked)"> Select all</label>
+      <div style="flex:1;"></div><span style="font-size:13px;">Owner:</span><div class="d2d-checks" id="assign-owner-boxes"></div>
+    </div>
+    <div id="assign-list" style="max-height:50vh;overflow:auto;border:1px solid var(--border);border-radius:var(--r-sm);"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('assign')">Cancel</button>
+      <button class="btn btn-primary" id="assign-save-btn" onclick="saveAssignOwners()"><i class="ti ti-check"></i> Assign</button>
     </div>
   </div>
 </div>
@@ -2321,6 +2396,8 @@ async function handleAuthSession(event,session){
     await loadTodos();
     await loadOutreach();
     await loadD2D();
+    await detect1b1();
+    await loadIncidents();
     applySettingsOnLoad();
     document.getElementById('dash-metrics').innerHTML='<div style="padding:20px;font-size:13px;color:#666;">All loaded. Leads: '+allLeads.length+', Comms: '+allComms.length+'</div>';
     renderDashboard();
@@ -3095,6 +3172,7 @@ async function saveD2DEntry(){
         if(status==='Booked'){row.sched_date=entry.sched_date;row.sched_time=entry.sched_time;}
         if(!lead.lat&&entry.lat){row.lat=entry.lat;row.lng=entry.lng;}
         if(leadsHasD2DCols){if(entry.neighborhood)row.neighborhood=entry.neighborhood;if(status==='Lead'){row.followup_date=entry.followup_date;row.lead_reasons=entry.lead_reasons;}if(!lead.d2d_entry_id)row.d2d_entry_id=entry.id;}
+        if(has1b1&&!lead.lead_owner&&entry.knocked_by)row.lead_owner=entry.knocked_by;
         const{data,error}=await sb.from('leads').update(row).eq('id',lead.id).select();if(error)throw error;
         const i=allLeads.findIndex(l=>l.id===lead.id);if(i>-1&&data&&data[0])allLeads[i]=data[0];
       }else{
@@ -3104,6 +3182,7 @@ async function saveD2DEntry(){
           sched_date:entry.sched_date,sched_time:entry.sched_time,lat:entry.lat,lng:entry.lng,
           added_by:currentUser?.email,updated_at:now};
         if(leadsHasD2DCols){row.neighborhood=entry.neighborhood;row.followup_date=entry.followup_date;row.lead_reasons=entry.lead_reasons;row.d2d_entry_id=entry.id;}
+        if(has1b1&&entry.knocked_by)row.lead_owner=entry.knocked_by;
         const saved=await upsertLead(row);allLeads.unshift(saved);lead=saved;
       }
       entry.lead_id=lead.id;
@@ -3199,11 +3278,154 @@ async function d2dPlotMap(){
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────
-const pageTitles={d2d:'Door-to-Door',dashboard:'Dashboard',leads:'Leads',customers:'Customers',accounts:'Accounts',recurring:'Recurring Jobs',pipeline:'Pipeline',jobs:'Jobs & Revenue',calendar:'Calendar',comms:'All Communications',outreach:'Outreach',connections:'Connections',referrals:'Referral Tracker',analytics:'Analytics',map:'Territory Map',research:'Research',embed:'Website Form'};
+const pageTitles={incidents:'Incidents',d2d:'Door-to-Door',dashboard:'Dashboard',leads:'Leads',customers:'Customers',accounts:'Accounts',recurring:'Recurring Jobs',pipeline:'Pipeline',jobs:'Jobs & Revenue',calendar:'Calendar',comms:'All Communications',outreach:'Outreach',connections:'Connections',referrals:'Referral Tracker',analytics:'Analytics',map:'Territory Map',research:'Research',embed:'Website Form'};
 function refreshAll(){
   renderDashboard();
   const active=document.querySelector('.nav-item.active');
-  if(active){const p=active.dataset.page;if(p==='leads')renderLeads();if(p==='customers')renderCustomers();if(p==='pipeline')renderPipeline();if(p==='jobs')renderJobs();if(p==='calendar')renderCalendar();if(p==='comms')renderComms();if(p==='connections')renderConnections();if(p==='referrals')renderReferrals();if(p==='analytics')renderAnalytics();}
+  if(active){const p=active.dataset.page;if(p==='leads')renderLeads();if(p==='customers')renderCustomers();if(p==='pipeline')renderPipeline();if(p==='jobs')renderJobs();if(p==='calendar')renderCalendar();if(p==='comms')renderComms();if(p==='connections')renderConnections();if(p==='referrals')renderReferrals();if(p==='analytics')renderAnalytics();if(p==='incidents')renderIncidents();}
+}
+
+// ── Phase 1b-1: owners, incidents, customer tags ─────────────────────────────
+let has1b1=false,allIncidents=[],incidentsMissing=false;
+async function detect1b1(){
+  try{const{error}=await sb.from('leads').select('lead_owner,quoted_by,quoted_at,review_received,redo_of,customer_tag_override').limit(1);has1b1=!error;}catch(e){has1b1=false;}
+  document.querySelectorAll('.p1b1-only').forEach(el=>el.style.display=has1b1?'':'none');
+  const ab=document.getElementById('assign-owners-btn');if(ab)ab.style.display=has1b1?'':'none';
+  const fo=document.getElementById('f-owner');if(fo)fo.style.display=has1b1?'':'none';
+}
+function personList(v){const t=String(v||'');if(/all three/i.test(t))return D2D_TEAM.slice();return D2D_TEAM.filter(p=>new RegExp('\\b'+p+'\\b','i').test(t));}
+function ownerLabel(v){const l=personList(v);return(!l.length||l.length===D2D_TEAM.length)?'General':l.join(' & ');}
+function ownerMatch(v,f){if(!f)return true;const l=personList(v);if(f==='__general')return !l.length||l.length===D2D_TEAM.length;return l.includes(f);}
+function fmtShortDate(d){if(!d)return'';const x=new Date(String(d).slice(0,10)+'T00:00:00');return x.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
+function fill1b1LeadForm(lead){
+  if(!has1b1)return;
+  d2dKnockerBoxes('f-owner-boxes',lead?lead.lead_owner:'');
+  d2dKnockerBoxes('f-quotedby-boxes',lead?lead.quoted_by:'');
+  const note=document.getElementById('f-quoted-at-note');
+  if(note)note.textContent=lead&&lead.quoted_at?`Quoted on ${fmtShortDate(lead.quoted_at)}. Left blank = the lead owner.`:'Quote date is set automatically the first time this lead is saved as Quoted. Left blank = the lead owner.';
+  document.getElementById('f-review-received').checked=!!(lead&&lead.review_received);
+  const rs=document.getElementById('f-redo-of');
+  const others=allLeads.filter(l=>l.status==='Completed'&&(!lead||l.id!==lead.id)).sort((a,b)=>String(b.job_date||'').localeCompare(String(a.job_date||'')));
+  rs.innerHTML='<option value="">No, not a redo</option>'+others.map(l=>`<option value="${l.id}">${esc(`${l.first_name||''} ${l.last_name||''}`.trim()||'(no name)')} · ${esc(l.job_date||'no date')} · ${esc(String(l.address||'').slice(0,32))}</option>`).join('');
+  rs.value=lead&&lead.redo_of?lead.redo_of:'';
+  const inc=document.getElementById('f-incident-note');
+  if(inc){const n=lead?allIncidents.filter(i=>i.lead_id===lead.id).length:0;inc.textContent=n?`${n} incident${n===1?'':'s'} logged for this job.`:'Property damage, injury, vehicle or equipment problem.';}
+}
+// Customers: New / Repeat / Recurring / Lapsed
+function customerAutoTag(c){
+  const digits=String(c.phone||'').replace(/\D/g,'').slice(-10);
+  const recurring=allRecurring.some(r=>r.status==='Active'&&((digits&&String(r.phone||'').replace(/\D/g,'').slice(-10)===digits)||(`${r.first_name||''} ${r.last_name||''}`.trim().toLowerCase()===`${c.first_name||''} ${c.last_name||''}`.trim().toLowerCase()&&(r.first_name||r.last_name))));
+  if(recurring)return'Recurring';
+  if(c.lastJob){const last=new Date(c.lastJob+'T00:00:00');const yr=new Date();yr.setFullYear(yr.getFullYear()-1);if(last<yr)return'Lapsed';}
+  return c.jobs.length>=2?'Repeat':'New';
+}
+function custTagBadge(t){const col={New:['var(--blue-light)','var(--blue-600)'],Repeat:['var(--green-light)','var(--green-600)'],Recurring:['var(--teal-50)','var(--teal-700)'],Lapsed:['var(--amber-light)','#7a4a0c']}[t]||['var(--border)','var(--ink-2)'];
+  return t?`<span style="font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600;background:${col[0]};color:${col[1]};margin-left:6px;">${t}</span>`:'';}
+async function setCustomerTag(key,tag){
+  const c=getCustomerProfiles().find(x=>x.key===key);if(!c)return;
+  const ids=c.jobs.map(j=>j.id);
+  const{error}=await sb.from('leads').update({customer_tag_override:tag||null}).in('id',ids);
+  if(error){alert('Could not change the tag: '+error.message);return;}
+  allLeads.forEach(l=>{if(ids.includes(l.id))l.customer_tag_override=tag||null;});renderCustomers();viewCustomer(key);
+}
+// Assign owners (bulk)
+function openAssignOwners(){
+  if(!has1b1)return;
+  const list=allLeads.filter(l=>l.status!=='Completed'&&l.status!=='Lost'&&!personList(l.lead_owner).length)
+    .sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  document.getElementById('assign-all').checked=false;
+  d2dKnockerBoxes('assign-owner-boxes','');
+  document.getElementById('assign-list').innerHTML=list.length?list.map(l=>`<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer;"><input type="checkbox" class="assign-pick" value="${l.id}" style="width:16px;height:16px;"><span style="flex:1;"><b>${esc(`${l.first_name||''} ${l.last_name||''}`.trim()||'(no name)')}</b> · ${esc(l.status||'')} · ${esc(l.source||'—')}<br><span style="color:var(--ink-3);">${esc(l.address||'')}</span></span></label>`).join('')
+    :'<div style="padding:16px;font-size:13px;color:var(--ink-3);">Every open lead has an owner.</div>';
+  openModal('assign');
+}
+async function saveAssignOwners(){
+  const ids=[...document.querySelectorAll('.assign-pick:checked')].map(c=>c.value);
+  const owner=d2dReadKnockers('assign-owner-boxes');
+  if(!ids.length){alert('Tick at least one lead.');return;}
+  if(!owner){alert('Pick an owner.');return;}
+  const btn=document.getElementById('assign-save-btn');btn.disabled=true;
+  const{error}=await sb.from('leads').update({lead_owner:owner,updated_at:new Date().toISOString()}).in('id',ids);
+  btn.disabled=false;
+  if(error){alert('Assign failed: '+error.message);return;}
+  allLeads.forEach(l=>{if(ids.includes(l.id))l.lead_owner=owner;});
+  closeModal('assign');renderLeads();
+}
+// Incidents
+async function loadIncidents(){
+  if(!has1b1){incidentsMissing=true;return;}
+  try{const{data,error}=await sb.from('incidents').select('*').order('incident_date',{ascending:false});if(error)throw error;allIncidents=data||[];incidentsMissing=false;}
+  catch(e){incidentsMissing=true;console.warn('incidents',e);}
+}
+function incLeadName(id){const l=allLeads.find(x=>x.id===id);return l?`${l.first_name||''} ${l.last_name||''}`.trim()||'(no name)':'';}
+function renderIncidents(){
+  const miss=document.getElementById('inc-missing');
+  if(incidentsMissing){miss.style.display='block';miss.innerHTML='<div style="padding:14px;font-size:13px;">The incident log needs the Phase 1b-1 SQL. Run <b>phase1b1_setup.sql</b> in Supabase, then refresh.</div>';document.getElementById('incidents-body').innerHTML='';return;}
+  miss.style.display='none';
+  const f=document.getElementById('inc-filter')?.value||'';
+  const rows=allIncidents.filter(i=>!f||(f==='claim'?i.claim_filed:!i.claim_filed));
+  document.getElementById('incidents-body').innerHTML=rows.length?rows.map(i=>`<tr style="cursor:pointer;" onclick="openIncident('${i.id}')">
+    <td>${esc(fmtShortDate(i.incident_date))}</td><td>${esc(i.incident_type||'')}</td>
+    <td>${i.lead_id?`<a style="color:var(--teal-600);" onclick="event.stopPropagation();viewLead('${i.lead_id}')">${esc(incLeadName(i.lead_id))}</a>`:'—'}</td>
+    <td style="max-width:280px;">${esc(String(i.description||'').slice(0,90))}</td><td>${esc(i.reported_by||'—')}</td>
+    <td>${i.claim_filed?`<span class="badge badge-quoted">${esc(i.claim_status||'Filed')}</span>`:'No'}</td>
+    <td><button class="btn btn-sm" onclick="event.stopPropagation();openIncident('${i.id}')"><i class="ti ti-edit"></i></button></td></tr>`).join('')
+    :'<tr><td colspan="7" style="padding:20px;color:var(--ink-3);font-size:13px;">No incidents logged. Good.</td></tr>';
+}
+function incClaimToggle(){const on=document.getElementById('inc-claim').value==='yes';document.querySelectorAll('.inc-claim-f').forEach(el=>el.style.display=on?'':'none');}
+function openIncident(id,leadId){
+  if(!has1b1){alert('Run phase1b1_setup.sql in Supabase first.');return;}
+  const i=id?allIncidents.find(x=>x.id===id):null;
+  document.getElementById('modal-incident-title').textContent=i?'Edit incident':'Log incident';
+  document.getElementById('inc-id').value=i?i.id:'';
+  const today=new Date();const iso=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  document.getElementById('inc-date').value=i?String(i.incident_date||'').slice(0,10):iso;
+  document.getElementById('inc-type').value=i?i.incident_type||'Property damage':'Property damage';
+  const ls=document.getElementById('inc-lead');
+  const jobs=allLeads.filter(l=>['Booked','Completed'].includes(l.status)||l.id===(i?i.lead_id:leadId)).sort((a,b)=>String(b.job_date||b.sched_date||'').localeCompare(String(a.job_date||a.sched_date||'')));
+  ls.innerHTML='<option value="">Not tied to a job</option>'+jobs.map(l=>`<option value="${l.id}">${esc(incLeadName(l.id))} · ${esc(l.job_date||l.sched_date||'no date')} · ${esc(String(l.address||'').slice(0,32))}</option>`).join('');
+  ls.value=i?(i.lead_id||''):(leadId||'');
+  document.getElementById('inc-desc').value=i?i.description||'':'';
+  document.getElementById('inc-reported').value=i?i.reported_by||'':'';
+  document.getElementById('inc-claim').value=i&&i.claim_filed?'yes':'no';
+  document.getElementById('inc-claim-date').value=i&&i.claim_date?String(i.claim_date).slice(0,10):'';
+  document.getElementById('inc-insurer').value=i?i.insurer||'':'';
+  document.getElementById('inc-claim-status').value=i&&i.claim_status?i.claim_status:'Open';
+  document.getElementById('inc-notes').value=i?i.notes||'':'';
+  document.getElementById('inc-del-btn').style.display=i?'':'none';
+  incClaimToggle();openModal('incident');
+}
+function openIncidentForLead(){
+  const id=document.getElementById('edit-id').value;
+  if(!id){alert('Save this job first, then log the incident.');return;}
+  openIncident(null,id);
+}
+async function saveIncident(){
+  const date=document.getElementById('inc-date').value,desc=document.getElementById('inc-desc').value.trim();
+  if(!date||!desc){alert('Date and "What happened" are required.');return;}
+  const claim=document.getElementById('inc-claim').value==='yes';
+  const id=document.getElementById('inc-id').value||uid();
+  const prev=allIncidents.find(x=>x.id===id);
+  const row={id,incident_date:date,incident_type:document.getElementById('inc-type').value,lead_id:document.getElementById('inc-lead').value||null,
+    description:desc,reported_by:document.getElementById('inc-reported').value||null,claim_filed:claim,
+    claim_date:claim?(document.getElementById('inc-claim-date').value||null):null,insurer:claim?(document.getElementById('inc-insurer').value.trim()||null):null,
+    claim_status:claim?document.getElementById('inc-claim-status').value:null,notes:document.getElementById('inc-notes').value.trim()||null,
+    created_by:prev?prev.created_by:(currentUser?.email||null),updated_at:new Date().toISOString()};
+  const btn=document.getElementById('inc-save-btn');btn.disabled=true;
+  const{data,error}=await sb.from('incidents').upsert([row],{onConflict:'id'}).select();
+  btn.disabled=false;
+  if(error){alert('Save failed: '+error.message);return;}
+  const saved=data[0];const k=allIncidents.findIndex(x=>x.id===id);if(k>-1)allIncidents[k]=saved;else allIncidents.unshift(saved);
+  allIncidents.sort((a,b)=>String(b.incident_date).localeCompare(String(a.incident_date)));
+  closeModal('incident');renderIncidents();
+  const inc=document.getElementById('f-incident-note');if(inc&&saved.lead_id&&saved.lead_id===document.getElementById('edit-id').value){const n=allIncidents.filter(i=>i.lead_id===saved.lead_id).length;inc.textContent=`${n} incident${n===1?'':'s'} logged for this job.`;}
+}
+async function deleteIncident(){
+  const id=document.getElementById('inc-id').value;if(!id)return;
+  if(!confirm('Delete this incident for good? It will no longer count in Safety or Insurance KPIs.'))return;
+  const{error}=await sb.from('incidents').delete().eq('id',id);
+  if(error){alert('Delete failed: '+error.message);return;}
+  allIncidents=allIncidents.filter(x=>x.id!==id);closeModal('incident');renderIncidents();
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -3281,6 +3503,7 @@ function openAddLead(){
   document.getElementById('f-sched-duration').value='';
   populateReferrerDropdown('');
   populateLeadAccountSelect('');
+  fill1b1LeadForm(null);
   openModal('lead');
 }
 
@@ -3322,6 +3545,7 @@ function editLeadModal(lead){
   if(ptEl){ptEl.value=lead.property_type||'Residential';toggleCommercialFields();}
   const bnEl=document.getElementById('f-business-name');if(bnEl)bnEl.value=lead.business_name||'';
   try{const contacts=lead.contacts?JSON.parse(lead.contacts):[];setLeadContacts(contacts);}catch(e){setLeadContacts([]);}
+  fill1b1LeadForm(lead);
   calcProfit();openModal('lead');
 }
 
@@ -3748,6 +3972,11 @@ async function saveLead(){
     sched_duration:document.getElementById('f-sched-duration').value||null,
     sched_notes:document.getElementById('f-sched-notes').value||null,
     added_by:currentUser?.email,updated_at:new Date().toISOString()};
+  if(has1b1){
+    lead.lead_owner=d2dReadKnockers('f-owner-boxes')||null;
+    lead.quoted_by=d2dReadKnockers('f-quotedby-boxes')||null;
+    if(finVisible){lead.review_received=document.getElementById('f-review-received').checked;lead.redo_of=document.getElementById('f-redo-of').value||null;}
+  }
   if(leadsHasQuoteCols){
     lead.quote_method=document.getElementById('f-quote-method').value||null;
     const inPerson=lead.quote_method==='In person';
@@ -3804,6 +4033,7 @@ function viewLead(id){
   document.getElementById('view-tab-info').innerHTML=`
     <div class="record-section"><div class="record-section-title">Contact</div><div class="record-grid">
       <div class="record-field"><div class="lbl">Status</div>${badge(l.status)}</div>
+      ${has1b1?`<div class="record-field"><div class="lbl">Lead owner</div><div class="val">${esc(ownerLabel(l.lead_owner))}</div></div>`+(l.quoted_at?`<div class="record-field"><div class="lbl">Quoted</div><div class="val">${esc(fmtShortDate(l.quoted_at))} · ${esc(ownerLabel(l.quoted_by||l.lead_owner))}</div></div>`:'')+(l.status==='Completed'?`<div class="record-field"><div class="lbl">Review</div><div class="val">${l.review_received?'Review received':'No review yet'}${l.redo_of?' · Redo job':''}</div></div>`:''):''}
       <div class="record-field"><div class="lbl">Source</div><div class="val">${(()=>{const d=d2dDoorsForLeads([l.id])[0];return d?`${esc(l.source||'—')}<div><a class="d2d-link" onclick="openD2DFromProfile('${d.session_id}','${d.id}')">🚪 Linked to door-to-door</a></div>`:esc(l.source||'—');})()}</div></div>
       <div class="record-field"><div class="lbl">Property type</div><div class="val"><span style="font-size:12px;padding:2px 8px;border-radius:12px;font-weight:500;background:${l.property_type==='Commercial'?'#fef3c7':l.property_type==='Residential'?'var(--blue-light)':'var(--border)'};color:${l.property_type==='Commercial'?'#92400e':l.property_type==='Residential'?'var(--blue-600)':'var(--ink-3)'};">${l.property_type||'Residential'}</span></div></div>
       ${l.business_name?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">Business name</div><div class="val" style="font-weight:500;">${l.business_name}</div></div>`:''}
@@ -4615,6 +4845,7 @@ function renderLeads(){
   const fService=document.getElementById('f-service')?.value||'';
   const fStaleOnly=document.getElementById('f-stale')?.checked||false;
   const fSort=document.getElementById('f-sort')?.value||'newest';
+  const fOwner=document.getElementById('f-owner')?.value||'';
 
   // Populate the service dropdown once, from the real services list
   const svcSel=document.getElementById('f-service');
@@ -4655,6 +4886,7 @@ function renderLeads(){
       &&(!fPtype||(l.property_type||'Residential')===fPtype)
       &&(!fService||(l.service||'').includes(fService))
       &&leadAccountMatch(l,fAcct)
+      &&ownerMatch(l.lead_owner,fOwner)
       &&(!fStaleOnly||isStale(l));
   });
 
@@ -4777,6 +5009,7 @@ function openAddConnection(){
   document.getElementById('c-type').value='Realtor';document.getElementById('c-referral').value='no';
   const cw=document.getElementById('c-type-custom-wrap');if(cw)cw.style.display='none';
   const cc=document.getElementById('c-type-custom');if(cc)cc.value='';
+  if(has1b1){document.getElementById('c-stage').value='New';d2dKnockerBoxes('c-owner-boxes','');}
   openModal('connection');
 }
 function editConnectionModal(conn){
@@ -4785,13 +5018,23 @@ function editConnectionModal(conn){
   document.getElementById('c-company').value=conn.company||'';setContactType(conn.contact_type||'Realtor');
   document.getElementById('c-phone').value=conn.phone||'';document.getElementById('c-email').value=conn.email||'';
   document.getElementById('c-referral').value=conn.is_referral_partner?'yes':'no';document.getElementById('c-paid').value=conn.bonuses_paid||'';
-  document.getElementById('c-notes').value=conn.notes||'';document.getElementById('c-lastcontact').value=conn.last_contact||'';openModal('connection');
+  document.getElementById('c-notes').value=conn.notes||'';document.getElementById('c-lastcontact').value=conn.last_contact||'';
+  if(has1b1){document.getElementById('c-stage').value=conn.pipeline_status||'New';d2dKnockerBoxes('c-owner-boxes',conn.owner||'');}
+  openModal('connection');
 }
 async function saveConnection(){
   const first=document.getElementById('c-first').value.trim();if(!first){alert('First name is required.');return;}
   const btn=document.getElementById('conn-save-btn');btn.disabled=true;btn.textContent='Saving...';
   const id=document.getElementById('conn-edit-id').value||uid();
   const conn={id,first_name:first,last_name:document.getElementById('c-last').value,company:document.getElementById('c-company').value,contact_type:getContactType(),phone:fmtPhoneNum(document.getElementById('c-phone').value),email:document.getElementById('c-email').value,is_referral_partner:document.getElementById('c-referral').value==='yes',bonuses_paid:document.getElementById('c-paid').value||null,notes:document.getElementById('c-notes').value,last_contact:document.getElementById('c-lastcontact').value||null,updated_at:new Date().toISOString()};
+  if(has1b1){
+    const prevC=allConnections.find(c=>c.id===id);
+    conn.owner=d2dReadKnockers('c-owner-boxes')||null;
+    conn.pipeline_status=document.getElementById('c-stage').value||'New';
+    let hist=[];try{hist=Array.isArray(prevC?.pipeline_history)?prevC.pipeline_history:JSON.parse(prevC?.pipeline_history||'[]');}catch(e){hist=[];}
+    if(!prevC||(prevC.pipeline_status||'New')!==conn.pipeline_status)hist=hist.concat([{status:conn.pipeline_status,at:new Date().toISOString(),by:conn.owner||null}]);
+    conn.pipeline_history=hist;
+  }
   try{const saved=await upsertConnectionSafe(conn);const idx=allConnections.findIndex(c=>c.id===id);if(idx>-1)allConnections[idx]=saved;else allConnections.unshift(saved);await consumePendingCommLink('connection',saved.id);closeModal('connection');renderConnections();renderReferrals();}
   catch(e){alert('Save failed: '+e.message);}
   btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i> Save contact';
@@ -4812,6 +5055,7 @@ function viewConnection(id){
   document.getElementById('view-conn-body').innerHTML=`
     <div class="record-section"><div class="record-grid">
       <div class="record-field"><div class="lbl">Type</div><div class="val">${c.contact_type||'—'}</div></div>
+      ${has1b1?`<div class="record-field"><div class="lbl">Stage</div><div class="val">${esc(c.pipeline_status||'New')}</div></div><div class="record-field"><div class="lbl">Owner</div><div class="val">${esc(ownerLabel(c.owner))}</div></div>`:''}
       <div class="record-field"><div class="lbl">Company</div><div class="val">${c.company||'—'}</div></div>
       <div class="record-field"><div class="lbl">Phone</div><div class="val">${c.phone||'—'}</div></div>
       <div class="record-field"><div class="lbl">Email</div><div class="val">${c.email||'—'}</div></div>
@@ -6424,6 +6668,7 @@ function nav(el){
   document.getElementById('page-title').textContent=pageTitles[page]||page;
   if(page==='leads')renderLeads();
   if(page==='customers')renderCustomers();
+  if(page==='incidents')loadIncidents().then(renderIncidents);
   if(page==='recurring')renderRecurring();
   if(page==='pipeline')renderPipeline();
   if(page==='jobs')renderJobs();
@@ -6569,15 +6814,19 @@ function getCustomerProfiles(){
       };
     }
     profiles[key].jobs.push(l);
+    if(l.customer_tag_override)profiles[key].tagOverride=l.customer_tag_override;
     profiles[key].totalRevenue+=(+l.revenue||0);
     if(!profiles[key].lastJob||l.job_date>profiles[key].lastJob) profiles[key].lastJob=l.job_date;
   });
-  return Object.values(profiles).sort((a,b)=>b.jobs.length-a.jobs.length);
+  const out=Object.values(profiles);out.forEach(c=>{c.tag=c.tagOverride||customerAutoTag(c);});
+  return out.sort((a,b)=>b.jobs.length-a.jobs.length);
 }
 
 function renderCustomers(){
   const search=(document.getElementById('cust-search')?.value||'').toLowerCase();
+  const fTag=document.getElementById('cust-tag')?.value||'';
   const profiles=getCustomerProfiles().filter(c=>{
+    if(fTag&&c.tag!==fTag)return false;
     const t=`${c.first_name} ${c.last_name} ${c.phone||''} ${c.address||''} ${c.email||''}`.toLowerCase();
     return !search||t.includes(search);
   });
@@ -6589,7 +6838,7 @@ function renderCustomers(){
     const groupId='cg-'+c.key.replace(/\W/g,'');
     const nameCell=`<div style="display:flex;align-items:center;gap:8px;">
       ${multi?`<span style="background:var(--green-600);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;">${uniqueAddresses.length}</span>`:''}
-      <div><div style="font-weight:500;">${c.first_name} ${c.last_name}</div></div>
+      <div><div style="font-weight:500;">${c.first_name} ${c.last_name} ${custTagBadge(c.tag)}</div></div>
     </div>`;
     return`<tr style="${multi?'cursor:pointer;background:var(--teal-50);':''}" onclick="${multi?`toggleCustGroup('${groupId}')`:''}>">
       <td>${nameCell}</td>
@@ -6641,6 +6890,7 @@ function viewCustomer(key){
         <div class="record-field"><div class="lbl">Phone</div><div class="val">${c.phone||'—'}</div></div>
         <div class="record-field"><div class="lbl">Email</div><div class="val">${c.email||'—'}</div></div>
         <div class="record-field"><div class="lbl">Address</div><div class="val">${c.address||'—'}</div></div>
+        ${has1b1?`<div class="record-field"><div class="lbl">Customer tag</div><div class="val">${custTagBadge(c.tag)}<select onchange="setCustomerTag(viewingCustomerKey,this.value)" style="margin-left:8px;font-size:12px;padding:4px 6px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);"><option value="" ${c.tagOverride?'':'selected'}>Automatic (${customerAutoTag(c)})</option>${['New','Repeat','Recurring','Lapsed'].map(t=>`<option ${c.tagOverride===t?'selected':''}>${t}</option>`).join('')}</select></div></div>`:''}
         ${(()=>{const d=d2dDoorsForLeads(c.jobs.map(j=>j.id));return d.length?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">Door-to-door history</div><div class="val">${d2dDoorLinks(d)}</div></div>`:'';})()}
       </div>
     </div>
@@ -8303,6 +8553,7 @@ function openAddAccount(prefill){
   document.getElementById('acct-email').value='';
   document.getElementById('acct-website').value='';
   document.getElementById('acct-notes').value='';
+  if(has1b1){document.getElementById('acct-type').value='';d2dKnockerBoxes('acct-owner-boxes','');}
   openModal('account');
 }
 
@@ -8318,8 +8569,21 @@ async function saveAccount(){
     notes:document.getElementById('acct-notes').value,
     created_by:currentUser?.email,
     created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+  const prevAcct=allAccounts.find(a=>a.id===id);
+  if(prevAcct){acct.created_at=prevAcct.created_at||acct.created_at;if(prevAcct.created_by)acct.created_by=prevAcct.created_by;}
+  let moveOpenLeads=false;
+  if(has1b1){
+    acct.account_type=document.getElementById('acct-type').value||null;
+    acct.owner=d2dReadKnockers('acct-owner-boxes')||null;
+    const openL=allLeads.filter(l=>l.account_id===id&&['Lead','Quoted','Booked'].includes(l.status));
+    if(prevAcct&&(prevAcct.owner||null)!==acct.owner&&openL.length)
+      moveOpenLeads=confirm(`Owner changed to ${ownerLabel(acct.owner)}. Move this account's ${openL.length} open lead${openL.length===1?'':'s'} to the new owner too?\n\nOK = move them. Cancel = keep their current owners.`);
+  }
   try{
     const saved=await upsertAccount(acct);
+    if(moveOpenLeads){const ids=allLeads.filter(l=>l.account_id===id&&['Lead','Quoted','Booked'].includes(l.status)).map(l=>l.id);
+      const{error:me}=await sb.from('leads').update({lead_owner:acct.owner,updated_at:new Date().toISOString()}).in('id',ids);
+      if(me)alert('Account saved, but moving the open leads failed: '+me.message);else allLeads.forEach(l=>{if(ids.includes(l.id))l.lead_owner=acct.owner;});}
     const idx=allAccounts.findIndex(a=>a.id===id);
     if(idx>-1)allAccounts[idx]=saved;else allAccounts.push(saved);
     await consumePendingCommLink('account',saved.id);
@@ -8387,6 +8651,7 @@ function viewAccount(id){
     document.getElementById('acct-email').value=acct.email||'';
     document.getElementById('acct-website').value=acct.website||'';
     document.getElementById('acct-notes').value=acct.notes||'';
+    if(has1b1){document.getElementById('acct-type').value=acct.account_type||'';d2dKnockerBoxes('acct-owner-boxes',acct.owner||'');}
     openModal('account');
   };
   document.getElementById('acct-del-btn').onclick=async()=>{
@@ -8470,7 +8735,7 @@ function setRecContacts(contacts){
 // ── Toggle commercial-only lead fields (business name, industry, contacts) ─
 function toggleCommercialFields(){
   const type=document.getElementById('f-property-type')?.value;
-  const isCommercial=type==='Commercial';
+  const isCommercial=type==='Commercial'||type==='Government';
   const bizWrap=document.getElementById('f-business-name-wrap');
   const indWrap=document.getElementById('f-industry-wrap');
   const contactsSection=document.getElementById('f-contacts-section');
