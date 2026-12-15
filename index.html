@@ -1109,6 +1109,7 @@ tbody tr:hover td{background:#faf9f6;}
             <div class="modal-tab" onclick="switchSettingsTab('defaults',this)">Defaults</div>
             <div class="modal-tab" onclick="switchSettingsTab('quote',this)">Quote Pricing</div>
             <div class="modal-tab" onclick="switchSettingsTab('alerts',this)">Alerts &amp; Reports</div>
+            <div class="modal-tab" onclick="switchSettingsTab('reports',this)">Reports</div>
           </div>
 
           <!-- Branding -->
@@ -1225,6 +1226,15 @@ tbody tr:hover td{background:#faf9f6;}
           </div>
 
           <!-- Alerts & Reports (saved in the database so Make can read it) -->
+          <div id="settings-reports" style="display:none;">
+            <div id="rs-missing" style="display:none;" class="record-section"><div style="font-size:13px;">Report settings need the Phase 1b-2 SQL. Run <b>phase1b2_reports.sql</b> in Supabase, then reopen this tab.</div></div>
+            <div id="rs-body"></div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+              <button class="btn btn-primary" id="rs-save-btn" onclick="saveReportSettings()"><i class="ti ti-check"></i> Save report settings</button>
+              <div id="rs-saved" style="display:none;font-size:13px;color:var(--green-600);">✓ Saved. Tomorrow's reports use these.</div>
+              <div id="rs-err" style="display:none;font-size:13px;color:var(--red-600);"></div>
+            </div>
+          </div>
           <div id="settings-alerts" style="display:none;">
             <div class="record-section">
               <div class="record-section-title">Who gets alerts and reports</div>
@@ -1239,7 +1249,7 @@ tbody tr:hover td{background:#faf9f6;}
             </div>
             <div class="record-section">
               <div class="record-section-title">Report schedule</div>
-              <p style="font-size:13px;color:var(--ink-2);">Daily report: every day at 7:00am. Weekly performance report: Mondays at 7:00am. Both are emailed to everyone above with "Reports" checked, and saved under <b>Reports</b> in the sidebar.</p>
+              <p style="font-size:13px;color:var(--ink-2);">Daily report: every day at 7:00am. Weekly: Mondays at 7:05am. Monthly: the 1st at 7:10am. All are emailed to everyone above with "Reports" checked, and saved under <b>Reports</b> in the sidebar. Turn reports or sections on and off, and set report goals, in the <b>Reports</b> tab here in Settings.</p>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               <button class="btn btn-primary" id="alert-save-btn" onclick="saveAlertSettings()"><i class="ti ti-check"></i> Save alerts &amp; recipients</button>
@@ -1255,7 +1265,7 @@ tbody tr:hover td{background:#faf9f6;}
       <div id="pg-reports" class="page-content" style="display:none;">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
           <select id="rep-kind" onchange="renderReports()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);">
-            <option value="">All reports</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
+            <option value="">All reports</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
           </select>
           <button class="btn btn-sm" onclick="loadReports().then(renderReports)"><i class="ti ti-refresh"></i> Refresh</button>
         </div>
@@ -2411,6 +2421,7 @@ async function handleAuthSession(event,session){
     renderDashboard();
     try{updateUnmatchedBadge();}catch(e){}
     renderTodos();
+    openFromHash();
   }
 }
 sb.auth.onAuthStateChange(handleAuthSession);
@@ -3291,6 +3302,79 @@ function refreshAll(){
   renderDashboard();
   const active=document.querySelector('.nav-item.active');
   if(active){const p=active.dataset.page;if(p==='leads')renderLeads();if(p==='customers')renderCustomers();if(p==='pipeline')renderPipeline();if(p==='jobs')renderJobs();if(p==='calendar')renderCalendar();if(p==='comms')renderComms();if(p==='connections')renderConnections();if(p==='referrals')renderReferrals();if(p==='analytics')renderAnalytics();if(p==='incidents')renderIncidents();}
+}
+
+// ── Record links from the report emails: #open/<kind>/<id> ──────────────────
+function openFromHash(){
+  const m=String(location.hash||'').match(/^#open\/([a-z]+)\/(.+)$/);if(!m)return;
+  const kind=m[1],id=decodeURIComponent(m[2]);
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  const gone=what=>outToast(`That ${what} no longer exists, or was merged.`);
+  const go=page=>{const it=document.querySelector(`.nav-item[data-page="${page}"]`);if(it)nav(it);};
+  if(kind==='lead'){if(!allLeads.some(l=>l.id===id))return gone('lead');const l=allLeads.find(x=>x.id===id);go(l.status==='Completed'?'jobs':'leads');viewLead(id);return;}
+  if(kind==='door'){const e=allD2DEntries.find(x=>x.id===id);if(!e)return gone('door');openD2DFromProfile(e.session_id,id);setTimeout(()=>openD2DEntry(id),350);return;}
+  if(kind==='session'){if(!allD2DSessions.some(x=>x.id===id))return gone('session');openD2DFromProfile(id,null);return;}
+  if(kind==='task'){if(!allTodos.some(t=>t.id===id))return gone('task');go('todos');openEditTodo(id);return;}
+  if(kind==='incident'){go('incidents');loadIncidents().then(()=>{renderIncidents();if(allIncidents.some(i=>i.id===id))openIncident(id);else gone('incident');});return;}
+  if(kind==='recurring'){if(!allRecurring.some(r=>r.id===id))return gone('recurring contract');go('recurring');viewRecurring(id);return;}
+  if(kind==='event'){if(!allEvents.some(e=>e.id===id))return gone('event');go('calendar');viewEvent(id);return;}
+}
+window.addEventListener('hashchange',()=>{if(currentUser)openFromHash();});
+// ── Settings → Reports ───────────────────────────────────────────────────────
+const RS_SECTIONS={
+  daily:[['weather','Weather'],['attention','Fix today'],['pace','Revenue pace'],['schedule','Today\'s schedule'],['tasks','Tasks by founder'],['daily_goals','Daily goals'],['pipeline','Pipeline'],['yesterday','Yesterday\'s numbers']],
+  weekly:[['standout','What stood out'],['goals','Weekly goals'],['pace','Month and quarter pace'],['tiles','The numbers'],['jobs','Jobs completed'],['pipeline','Pipeline'],['sources','Where leads came from'],['d2d','Door-to-door'],['open','Still open']],
+  monthly:[['goals','Monthly goals'],['weeks','Revenue by week'],['sources','Lead source value'],['discounts','Discounts given'],['next','Next month\'s goal'],['quarter','Quarter review (Jan, Apr, Jul, Oct)']]};
+const RS_CHECKS=[['followups','Follow-ups due or overdue'],['booked_past','Booked jobs with a past date'],['missing_price','Completed jobs missing a price or date'],['missing_crew','Completed jobs with no "Completed by"'],['svc_prices','Completed jobs missing per-service prices'],['no_phone','Open leads with no phone'],['no_owner','New leads with no owner after 2 days'],['recurring_overdue','Recurring visits overdue'],['door_unmapped','Doors not on the map']];
+const RS_GOALS=[['jobs_month','Jobs completed per month',''],['avg_ticket','Average ticket','$'],['leads_month','New leads per month',''],['booked_rate','Booked rate','%'],['quote_rate','Quote → job rate','%'],['doors_month','Doors per month (team)',''],['quotes_month','Quotes given per month (team)',''],['new_customers_month','New customers per month',''],['repeat_customers_month','Repeat customers per month','']];
+let rsSettings=null;
+async function loadReportSettings(){
+  const body=document.getElementById('rs-body'),miss=document.getElementById('rs-missing');
+  const{data,error}=await sb.from('report_settings').select('settings').eq('id','main').maybeSingle();
+  if(error){miss.style.display='block';body.innerHTML='';return;}
+  miss.style.display='none';rsSettings=(data&&data.settings)||{};
+  const S=rsSettings,on=(r)=>!S[r]||S[r].on!==false,sec=(r,k)=>!(S[r]&&S[r].sections&&S[r].sections[k]===false),chk=k=>!(S.checks&&S.checks[k]===false);
+  const G=S.goals||{},gv=k=>{const g=G[k];return g==null?'':(typeof g==='object'?(g.default??''):g);};
+  const per=k=>Object.entries((G[k]&&G[k].by_period)||{});
+  const box=(id,label,checked)=>`<label class="d2d-check"><input type="checkbox" id="${id}" ${checked?'checked':''}> ${esc(label)}</label>`;
+  const rep=(r,title,when)=>`<div class="record-section"><div class="record-section-title">${title}</div>
+    <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">${when}</div>${box('rs-on-'+r,'Send this report',on(r))}
+    <div style="font-size:12px;font-weight:600;margin:10px 0 4px;">Sections</div><div class="d2d-checks">${RS_SECTIONS[r].map(([k,l])=>box(`rs-${r}-${k}`,l,sec(r,k))).join('')}</div></div>`;
+  const perRows=(k,ph)=>per(k).map(([p,v])=>rsPerRow(k,p,v,ph)).join('');
+  body.innerHTML=rep('daily','Daily report','Every day at 7:00am.')+rep('weekly','Weekly report','Mondays at 7:05am.')+rep('monthly','Monthly report','The 1st of each month at 7:10am.')
+   +`<div class="record-section"><div class="record-section-title">"Fix today" checks</div><div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">All checks run by default, including any added later. Untick one only to stop it appearing in the daily email. Each lists every record that needs fixing, with a link to it.</div><div class="d2d-checks">${RS_CHECKS.map(([k,l])=>box('rs-chk-'+k,l,chk(k))).join('')}</div></div>`
+   +`<div class="record-section"><div class="record-section-title">Report goals</div>
+     <div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;">Company-wide goals the reports compare against. Daily and weekly goals are worked out from these. Per-person goals come with the Goals tab, which will take these over.</div>
+     <div class="form-grid">
+       <div class="field"><label>Revenue goal per month ($)</label><input id="rs-g-revenue_month" type="number" value="${esc(String(gv('revenue_month')))}"></div>
+       <div class="field"><label>Revenue goal per quarter ($)</label><input id="rs-g-revenue_quarter" type="number" value="${esc(String(gv('revenue_quarter')))}"></div>
+       <div class="field span2"><label>Different revenue goal for a month</label><div id="rs-per-revenue_month">${perRows('revenue_month','2027-01')}</div><button type="button" class="btn btn-sm" onclick="rsAddPer('revenue_month','2027-01')"><i class="ti ti-plus"></i> Add a month</button></div>
+       <div class="field span2"><label>Different revenue goal for a quarter</label><div id="rs-per-revenue_quarter">${perRows('revenue_quarter','2027-Q1')}</div><button type="button" class="btn btn-sm" onclick="rsAddPer('revenue_quarter','2027-Q1')"><i class="ti ti-plus"></i> Add a quarter</button></div>
+       ${RS_GOALS.map(([k,l,u])=>`<div class="field"><label>${esc(l)}${u?` (${u})`:''}</label><input id="rs-g-${k}" type="number" value="${esc(String(gv(k)))}"></div>`).join('')}
+     </div></div>`;
+}
+function rsPerRow(k,p,v,ph){return`<div class="rs-per" data-k="${k}" style="display:flex;gap:8px;margin-bottom:6px;"><input class="rs-per-p" value="${esc(p||'')}" placeholder="${ph}" aria-label="Period" style="flex:0 1 120px;"><input class="rs-per-v" type="number" value="${esc(String(v??''))}" placeholder="Goal $" aria-label="Goal" style="flex:1 1 120px;"><button type="button" class="btn btn-sm" aria-label="Remove" onclick="this.parentNode.remove()"><i class="ti ti-x"></i></button></div>`;}
+function rsAddPer(k,ph){document.getElementById('rs-per-'+k).insertAdjacentHTML('beforeend',rsPerRow(k,'','',ph));}
+async function saveReportSettings(){
+  const ok=document.getElementById('rs-saved'),er=document.getElementById('rs-err');ok.style.display='none';er.style.display='none';
+  if(!rsSettings){er.textContent='Open this tab again after running the SQL.';er.style.display='block';return;}
+  const S=JSON.parse(JSON.stringify(rsSettings)),c=id=>!!document.getElementById(id)?.checked,n=id=>{const v=document.getElementById(id)?.value;return v===''||v==null?null:Number(v);};
+  for(const r of ['daily','weekly','monthly']){S[r]=S[r]||{};S[r].on=c('rs-on-'+r);S[r].sections={};RS_SECTIONS[r].forEach(([k])=>S[r].sections[k]=c(`rs-${r}-${k}`));}
+  S.checks={};RS_CHECKS.forEach(([k])=>S.checks[k]=c('rs-chk-'+k));
+  S.goals=S.goals||{};
+  for(const k of ['revenue_month','revenue_quarter']){
+    const by={};let bad='';
+    document.querySelectorAll(`#rs-per-${k} .rs-per`).forEach(row=>{const p=row.querySelector('.rs-per-p').value.trim(),v=row.querySelector('.rs-per-v').value;if(!p&&!v)return;
+      const okp=k==='revenue_month'?/^\d{4}-(0[1-9]|1[0-2])$/.test(p):/^\d{4}-Q[1-4]$/.test(p);if(!okp||v===''){bad=p||'(blank)';return;}by[p]=Number(v);});
+    if(bad){er.textContent=`Check "${bad}": months are written like 2027-01, quarters like 2027-Q1, and each needs a goal.`;er.style.display='block';return;}
+    S.goals[k]={default:n('rs-g-'+k),by_period:by};
+  }
+  RS_GOALS.forEach(([k])=>S.goals[k]=n('rs-g-'+k));
+  const btn=document.getElementById('rs-save-btn');btn.disabled=true;
+  const{error}=await sb.from('report_settings').upsert([{id:'main',settings:S,updated_at:new Date().toISOString()}],{onConflict:'id'});
+  btn.disabled=false;
+  if(error){er.textContent='Save failed: '+error.message;er.style.display='block';return;}
+  rsSettings=S;ok.style.display='block';
 }
 
 // ── Phase 1b-1: owners, incidents, customer tags ─────────────────────────────
@@ -9286,7 +9370,7 @@ function getSettings(){return loadSettingsFromStorage();}
 function initSettings(){
   const settings=getSettings();
   document.querySelectorAll('.modal-tab[onclick*="switchSettingsTab"]').forEach((t,i)=>t.classList.toggle('active',i===0));
-  ['settings-branding','settings-team','settings-services','settings-sources','settings-defaults','settings-quote','settings-alerts'].forEach((id,i)=>{
+  ['settings-branding','settings-team','settings-services','settings-sources','settings-defaults','settings-quote','settings-alerts','settings-reports'].forEach((id,i)=>{
     document.getElementById(id).style.display=i===0?'block':'none';
   });
   loadBrandingSettings(settings);
@@ -9300,10 +9384,11 @@ function initSettings(){
 function switchSettingsTab(tab,el){
   document.querySelectorAll('#settings-tabs .modal-tab').forEach(t=>t.classList.remove('active'));
   el.classList.add('active');
-  ['branding','team','services','sources','defaults','quote','alerts'].forEach(t=>{
+  ['branding','team','services','sources','defaults','quote','alerts','reports'].forEach(t=>{
     document.getElementById('settings-'+t).style.display=t===tab?'block':'none';
   });
   if(tab==='alerts')loadAlertSettings();
+  if(tab==='reports')loadReportSettings();
 }
 
 function saveSettings(section){
