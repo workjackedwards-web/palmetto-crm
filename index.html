@@ -847,7 +847,7 @@ tbody tr:hover td{background:#faf9f6;}
 
       <!-- GOALS (Phase 1b-3) -->
       <div id="pg-goals" class="page-content" style="display:none;">
-        <div id="g-missing" style="display:none;" class="card"><div style="font-size:13px;">The Goals tab needs the Phase 1b-3 SQL. Run <b>phase1b3_goals.sql</b> in Supabase → SQL Editor, then refresh.</div></div>
+        <div id="g-missing" style="display:none;" class="card"><div style="font-size:13px;">The Goals tab couldn't reach its tables. If <b>phase1b3_goals.sql</b> hasn't been run in Supabase → SQL Editor, run it; otherwise refresh the page and open Goals again.</div><div id="g-missing-err" class="g-muted" style="font-size:12px;margin-top:6px;"></div></div>
         <div id="g-main">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
             <div><div style="font-size:20px;font-weight:700;">Goals</div><div id="g-sub" style="font-size:13px;color:var(--ink-3);"></div></div>
@@ -3785,8 +3785,9 @@ const KPI_PERIOD_LBL={day:'Day',week:'Week',month:'Month',quarter:'Quarter',year
 const KPI_DOW=['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const MKT_CHANNELS=['Google Ads','Meta Ads','Instagram','Facebook','TikTok','Flyer / Door hanger','Other'];
 
+let goalsErr='';
 async function detectGoals(){
-  try{const{error}=await sb.from('kpis').select('id').limit(1);hasGoals=!error;}catch(e){hasGoals=false;}
+  try{const{error}=await sb.from('kpis').select('id').limit(1);hasGoals=!error;goalsErr=error?(error.message||String(error)):'';}catch(e){hasGoals=false;goalsErr=e.message||String(e);}
 }
 async function loadGoals(withBoard){
   if(!hasGoals)return;
@@ -3881,7 +3882,10 @@ function kpiPrevStart(p,s){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()
 
 async function initGoals(){
   const miss=document.getElementById('g-missing'),main=document.getElementById('g-main');
-  if(!hasGoals){miss.style.display='block';main.style.display='none';return;}
+  // The tab can be opened while the CRM is still loading, before the startup check has run: check now instead of trusting it.
+  if(!hasGoals){miss.style.display='none';main.style.display='none';await detectGoals();}
+  if(!hasGoals){miss.style.display='block';main.style.display='none';
+    const d=document.getElementById('g-missing-err');if(d)d.textContent=goalsErr?'Database said: '+goalsErr:'';return;}
   miss.style.display='none';main.style.display='block';
   document.getElementById('g-roles').innerHTML='<div class="card" style="text-align:center;"><span class="spinner"></span></div>';
   await loadGoals(true);renderGoals();
