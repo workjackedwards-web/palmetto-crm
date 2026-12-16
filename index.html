@@ -437,6 +437,39 @@ tbody tr:hover td{background:#faf9f6;}
 .report-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;}
 @media(max-width:768px){.report-frame{height:calc(var(--vvh,100dvh) - 170px);}}
 #fin-service-boxes input,#fin-service-boxes select,.disc-only input,.disc-only select{box-sizing:border-box;width:100%;max-width:100%;}
+/* Phase 1b-3: Goals tab + Connections pipeline */
+.g-sec{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--teal-700);text-transform:uppercase;margin:20px 0 8px;}
+.g-muted{color:var(--ink-3);}
+.g-link{color:var(--teal-600);cursor:pointer;}
+.g-kname{font-weight:600;color:var(--ink);cursor:pointer;}
+.g-flt{font-size:13px;color:var(--ink-3);}
+.g-flt select{margin-left:4px;padding:6px 8px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);font-size:13px;}
+.g-role-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;}
+.g-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.g-table{min-width:880px;}
+.g-row{display:grid;grid-template-columns:2.2fr 1.2fr .8fr 1fr 1.7fr 1.2fr 1.3fr .9fr;gap:10px;padding:11px 16px;border-top:1px solid var(--border);font-size:13px;align-items:center;}
+.g-row.g-head{border-top:none;font-size:12px;color:var(--ink-3);font-weight:600;padding-top:10px;padding-bottom:8px;}
+.g-row.g-person{background:#fafaf7;border-top:none;padding-top:6px;padding-bottom:6px;padding-left:40px;}
+.g-actions{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
+.g-bar{background:#eeede8;border-radius:4px;margin-bottom:3px;overflow:hidden;}
+.g-arch-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border);font-size:13px;}
+.g-todo-list{max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 10px;}
+.conn-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.conn-col{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:10px;min-width:0;}
+.conn-col-head{font-weight:700;font-size:14px;margin-bottom:8px;}
+.conn-card{background:#fafaf7;border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 10px;margin-bottom:8px;cursor:pointer;}
+@media(max-width:768px){
+  .g-table{min-width:0;}
+  .g-row{grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px;}
+  .g-row.g-head{display:none;}
+  .g-row>span:first-child{grid-column:1/-1;}
+  .g-row>span[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:11px;color:var(--ink-3);font-weight:600;}
+  .g-row>span:empty{display:none;}
+  .g-row.g-person{padding-left:24px;}
+  .g-hide-phone{display:none;}
+  .g-actions{grid-column:1/-1;justify-content:flex-start;}
+  .conn-board{grid-template-columns:1fr;}
+}
 </style>
 </head>
 <body>
@@ -490,9 +523,9 @@ tbody tr:hover td{background:#faf9f6;}
       <div class="nav-item" data-page="jobs" onclick="nav(this)"><i class="ti ti-briefcase"></i><span>Jobs & Revenue</span></div>
       <div class="nav-item" data-page="calendar" onclick="nav(this)"><i class="ti ti-calendar"></i><span>Calendar</span></div>
       <div class="nav-item" data-page="route" onclick="nav(this)"><i class="ti ti-route"></i><span>Route Optimizer</span></div>
-      <div class="nav-item" data-page="referrals" onclick="nav(this)"><i class="ti ti-gift"></i><span>Referral Tracker</span></div>
       <div class="nav-item" data-page="comms" onclick="nav(this)"><i class="ti ti-message-dots"></i><span>All Communications</span><span id="comms-unmatched-badge" class="nav-badge" title="Messages not matched to any profile" style="display:none;"></span></div>
       <div class="nav-section">Reports</div>
+      <div class="nav-item" data-page="goals" onclick="nav(this)"><i class="ti ti-target"></i><span>Goals</span></div>
       <div class="nav-item" data-page="analytics" onclick="nav(this)"><i class="ti ti-chart-bar"></i><span>Analytics</span></div>
       <div class="nav-item" data-page="reports" onclick="nav(this)"><i class="ti ti-report-analytics"></i><span>Reports</span></div>
       <div class="nav-item" data-page="incidents" onclick="nav(this)"><i class="ti ti-alert-triangle"></i><span>Incidents</span></div>
@@ -665,6 +698,7 @@ tbody tr:hover td{background:#faf9f6;}
               <option value="recurring">Recurring visits only</option>
               <option value="followup">Follow-ups only</option>
               <option value="d2d">Door-to-door only</option>
+              <option value="kpi">Goals (KPI due and review dates)</option>
               <option value="research">Research only</option>
               <option value="meeting">Meetings only</option>
               <option value="personal">Personal only</option>
@@ -755,6 +789,12 @@ tbody tr:hover td{background:#faf9f6;}
       </div>
 
       <div id="pg-connections" class="page-content" style="display:none;">
+        <div class="modal-tabs" id="conn-subtabs" style="margin-bottom:16px;">
+          <div class="modal-tab active" data-t="all" onclick="switchConnSub('all',this)">All</div>
+          <div class="modal-tab" data-t="pipeline" onclick="switchConnSub('pipeline',this)">Pipeline</div>
+          <div class="modal-tab" data-t="referrals" onclick="switchConnSub('referrals',this)">Referral partners</div>
+        </div>
+        <div id="conn-sub-all">
         <div class="filters">
           <input type="text" id="conn-search" placeholder="Search name, company, email..." oninput="renderConnections()">
           <select id="conn-filter-type" onchange="renderConnections()"><option value="">All types</option><option>Realtor</option><option>Property Manager</option><option>HOA Manager</option><option>General Contractor</option><option>Other</option></select>
@@ -765,10 +805,19 @@ tbody tr:hover td{background:#faf9f6;}
           <table><thead><tr><th>Name</th><th>Company</th><th>Type</th><th>Phone</th><th>Email</th><th>Last contact</th><th>Jobs Referred</th><th>Notes</th><th></th></tr></thead>
           <tbody id="connections-body"><tr class="loading-row"><td colspan="9"><span class="spinner"></span></td></tr></tbody></table>
         </div>
-      </div>
+        </div>
+        <div id="conn-sub-pipeline" style="display:none;">
+          <div class="filters" style="align-items:center;">
+            <select id="conn-pipe-owner" onchange="renderConnPipeline()"><option value="">All owners</option><option>Jack</option><option>Charlie</option><option>Tanner</option><option value="__general">General (no owner)</option></select>
+            <select id="conn-pipe-type" onchange="renderConnPipeline()"><option value="">All types</option><option value="agent">Agents / realtors</option><option>Property Manager</option><option>HOA Manager</option><option>General Contractor</option><option>Other</option></select>
+            <span class="g-muted" style="font-size:12px;">New → Contacted (first email or call) → Talking (real back-and-forth) → Partner. Moving a card records the date.</span>
+          </div>
+          <div class="conn-board" id="conn-pipe-board"></div>
+        </div>
 
-      <!-- REFERRALS -->
-      <div id="pg-referrals" class="page-content" style="display:none;">
+      <!-- REFERRALS (Connections → Referral partners) -->
+      <div id="conn-sub-referrals" style="display:none;">
+        <div id="ref-gaps"></div>
         <div class="metrics" id="referral-metrics"></div>
         <div class="grid2" style="margin-bottom:16px;">
           <div class="card">
@@ -792,6 +841,32 @@ tbody tr:hover td{background:#faf9f6;}
             <table><thead><tr><th>Referrer</th><th>Type</th><th>Jobs</th><th>Tier</th><th>Earned</th><th>Paid</th><th>Owed</th><th>Status</th><th></th></tr></thead>
             <tbody id="referrals-body"></tbody></table>
           </div>
+        </div>
+      </div>
+      </div>
+
+      <!-- GOALS (Phase 1b-3) -->
+      <div id="pg-goals" class="page-content" style="display:none;">
+        <div id="g-missing" style="display:none;" class="card"><div style="font-size:13px;">The Goals tab needs the Phase 1b-3 SQL. Run <b>phase1b3_goals.sql</b> in Supabase → SQL Editor, then refresh.</div></div>
+        <div id="g-main">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+            <div><div style="font-size:20px;font-weight:700;">Goals</div><div id="g-sub" style="font-size:13px;color:var(--ink-3);"></div></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn" onclick="openMarketingSpend()"><i class="ti ti-coin"></i> Marketing spend</button>
+              <button class="btn" onclick="openManageRoles()"><i class="ti ti-list-details"></i> Manage roles</button>
+              <button class="btn" onclick="openKpiRole()"><i class="ti ti-plus"></i> Role</button>
+              <button class="btn btn-primary" onclick="openKpi()"><i class="ti ti-plus"></i> KPI</button>
+            </div>
+          </div>
+          <div class="filters" style="align-items:center;">
+            <label class="g-flt">Person <select id="g-f-person" onchange="renderGoals()"><option value="">Everyone</option><option>Jack</option><option>Charlie</option><option>Tanner</option></select></label>
+            <label class="g-flt">Period <select id="g-f-period" onchange="renderGoals()"><option value="">All</option><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="quarter">Quarterly</option><option value="year">Yearly</option><option value="custom">Custom</option></select></label>
+            <label class="g-flt">Status <select id="g-f-status" onchange="renderGoals()"><option value="Active">Active</option><option value="Paused">Paused</option><option value="Archived">Archived</option><option value="all">All</option></select></label>
+            <label class="g-flt" style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="g-f-archived" onchange="renderGoals()" style="width:16px;height:16px;"> Show archived roles</label>
+          </div>
+          <div class="metrics" id="g-tiles"></div>
+          <div id="g-banner"></div>
+          <div id="g-roles"></div>
         </div>
       </div>
 
@@ -2195,6 +2270,151 @@ tbody tr:hover td{background:#faf9f6;}
   </div>
 </div>
 
+
+<!-- GOALS: KPI MODAL -->
+<div class="overlay" id="modal-kpi">
+  <div class="modal" style="width:640px;">
+    <div class="modal-head"><h2 id="modal-kpi-title">Edit KPI</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('kpi')"><i class="ti ti-x"></i></button></div>
+    <input type="hidden" id="k-id">
+    <div class="g-sec">Basics</div>
+    <div class="form-grid">
+      <div class="field span2"><label>KPI name *</label><input id="k-name"></div>
+      <div class="field"><label>Role</label><select id="k-role"></select></div>
+      <div class="field"><label>Status</label><select id="k-status"><option>Active</option><option>Paused</option><option>Archived</option></select></div>
+      <div class="field span2"><label>Why it matters</label><input id="k-why" placeholder="One line"></div>
+    </div>
+    <div class="g-sec">People</div>
+    <div id="k-people" class="d2d-checks" onchange="kpiPeopleChanged()"></div>
+    <div class="form-grid" style="margin-top:8px;">
+      <div class="field"><label>Lead person</label><select id="k-lead"></select></div>
+      <div class="field" style="justify-content:flex-end;"><label class="d2d-check" style="margin-top:22px;"><input type="checkbox" id="k-split" onchange="kpiPeopleChanged()"> Track each person separately</label></div>
+    </div>
+    <div class="g-sec">Measure</div>
+    <div class="form-grid">
+      <div class="field"><label>Source</label><select id="k-source" onchange="kpiSourceChanged()"><option value="auto">Auto (CRM works it out)</option><option value="manual">Manual (typed in)</option></select></div>
+      <div class="field" id="k-measure-f"><label>CRM measure</label><select id="k-measure"></select></div>
+      <div class="field"><label>Unit</label><select id="k-unit" onchange="kpiUnitChanged()"><option value="number">Number</option><option value="money">$</option><option value="percent">%</option><option value="yesno">Yes / No</option><option value="status">Ahead / On target / Behind</option></select></div>
+      <div class="field"><label>Better when</label><select id="k-better"><option value="higher">Higher</option><option value="lower">Lower</option></select></div>
+      <div class="field span2"><label>Becomes Auto later (note)</label><input id="k-later" placeholder="e.g. Auto in Phase 2"></div>
+    </div>
+    <div class="g-sec">Goal and levels</div>
+    <div class="form-grid">
+      <div class="field"><label>Period</label><select id="k-period" onchange="kpiPeriodChanged()"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option><option value="custom">Custom</option></select></div>
+      <div class="field" id="k-goal-f"><label id="k-goal-lbl">Goal</label><input id="k-goal" type="number" step="any"><select id="k-goal-sel" style="display:none;"></select></div>
+      <div class="field k-custom-f"><label>Starts</label><input id="k-start" type="date"></div>
+      <div class="field k-custom-f"><label>Ends</label><input id="k-end" type="date"></div>
+      <div class="field span2"><label class="d2d-check"><input type="checkbox" id="k-track" onchange="kpiTrackChanged()"> Track only (no goal, no Hit/Missed)</label></div>
+      <div class="field span2"><label class="d2d-check"><input type="checkbox" id="k-reset"> Needs a new goal every period (reminds you at the end of each month)</label></div>
+      <div class="field"><label>Yellow when under (% of goal)</label><input id="k-yellow" type="number" step="any"></div>
+      <div class="field"><label>Red when under (% of goal)</label><input id="k-red" type="number" step="any"></div>
+      <div class="field span2" style="font-size:12px;color:var(--ink-3);margin-top:-6px;">"Better when: Lower" flips them (yellow when over 110%, red over 125% with the defaults).</div>
+      <div class="field span2" id="k-pgoals-f"><label>Each person's goal</label><div id="k-pgoals"></div><div style="font-size:12px;color:var(--ink-3);margin-top:4px;">Leave the team goal blank to add these up (rates use the average).</div></div>
+      <div class="field span2"><label>Different goal for a period</label><div id="k-gbp"></div><button type="button" class="btn btn-sm" onclick="kpiAddGbp()"><i class="ti ti-plus"></i> Add a period</button><div style="font-size:12px;color:var(--ink-3);margin-top:4px;">Months like 2027-02, quarters like 2027-Q1, weeks like 2027-W05. A month goal also applies to the weeks in it.</div></div>
+      <div class="field span2"><label>Step up to a target (optional)</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;">From <input id="k-su-from" type="number" step="any" style="width:80px;" aria-label="Step-up start value"> in <input id="k-su-fm" placeholder="2027-01" style="width:90px;" aria-label="Step-up start month"> to <input id="k-su-to" type="number" step="any" style="width:80px;" aria-label="Step-up target value"> by <input id="k-su-tm" placeholder="2027-07" style="width:90px;" aria-label="Step-up target month"></div>
+        <div style="font-size:12px;color:var(--ink-3);margin-top:4px;">The goal rises evenly each month until the target month.</div></div>
+      <div class="field span2"><label>Goal note (shown under the name)</label><input id="k-goaltext" placeholder="e.g. Jan: 200 each"></div>
+      <div class="field span2"><label>Baseline and where it came from</label><input id="k-baseline"></div>
+    </div>
+    <div class="g-sec">Dates</div>
+    <div class="form-grid">
+      <div class="field span2"><label>Due dates</label><div id="k-dues"></div><button type="button" class="btn btn-sm" onclick="kpiAddDue()"><i class="ti ti-plus"></i> Add a due date</button><div style="font-size:12px;color:var(--ink-3);margin-top:4px;">Due and review dates show on the Calendar. Manual KPIs due that day go on the person's task list in the daily report.</div></div>
+      <div class="field"><label>Review date</label><input id="k-review" type="date"></div>
+    </div>
+    <div class="g-sec">Show in reports</div>
+    <div class="d2d-checks">
+      <label class="d2d-check"><input type="checkbox" id="k-r-daily"> Daily</label>
+      <label class="d2d-check"><input type="checkbox" id="k-r-weekly"> Weekly</label>
+      <label class="d2d-check"><input type="checkbox" id="k-r-monthly"> Monthly</label>
+      <label class="d2d-check"><input type="checkbox" id="k-r-quarterly"> Quarterly</label>
+    </div>
+    <div style="font-size:13px;font-weight:600;margin:10px 0 4px;">On specific days (daily report)</div>
+    <div class="d2d-checks" id="k-r-days"></div>
+    <input id="k-r-dates" placeholder="Specific dates, e.g. 2027-01-30, 2027-02-27" style="margin-top:6px;width:100%;box-sizing:border-box;" aria-label="Specific dates">
+    <div style="font-size:12px;color:var(--ink-3);margin-top:4px;">Leave all unticked to keep it on the Goals tab only.</div>
+    <div class="g-sec">More</div>
+    <div class="form-grid">
+      <div class="field span2"><label>Linked To-Do tasks</label><div id="k-todos" class="g-todo-list"></div></div>
+      <div class="field span2"><label>Notes</label><textarea id="k-notes"></textarea></div>
+      <div class="field span2"><a id="k-history-link" style="color:var(--teal-600);cursor:pointer;font-size:13px;" onclick="openKpiHistory(document.getElementById('k-id').value)">View history (every period's actual vs goal)</a></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger btn-sm" id="k-arch-btn" style="margin-right:auto;" onclick="archiveKpi()"><i class="ti ti-archive"></i> Archive KPI</button>
+      <button class="btn" onclick="closeModal('kpi')">Cancel</button>
+      <button class="btn btn-primary" id="k-save-btn" onclick="saveKpi()"><i class="ti ti-check"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- GOALS: ENTER A MANUAL ACTUAL -->
+<div class="overlay" id="modal-kpi-entry">
+  <div class="modal" style="width:480px;">
+    <div class="modal-head"><h2 id="ke-title">Enter actual</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('kpi-entry')"><i class="ti ti-x"></i></button></div>
+    <input type="hidden" id="ke-id">
+    <div class="form-grid">
+      <div class="field span2"><label>Period</label><select id="ke-period" onchange="kpiEntryFill()"></select></div>
+      <div class="field span2" id="ke-rows"></div>
+      <div class="field span2"><label>Note (optional)</label><input id="ke-note"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('kpi-entry')">Cancel</button>
+      <button class="btn btn-primary" id="ke-save-btn" onclick="saveKpiEntry()"><i class="ti ti-check"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- GOALS: ROLE -->
+<div class="overlay" id="modal-kpi-role">
+  <div class="modal" style="width:480px;">
+    <div class="modal-head"><h2 id="kr-title">Role</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('kpi-role')"><i class="ti ti-x"></i></button></div>
+    <input type="hidden" id="kr-id">
+    <div class="form-grid">
+      <div class="field span2"><label>Role name *</label><input id="kr-name"></div>
+      <div class="field span2"><label>Owner</label><div id="kr-owner" class="d2d-checks"></div></div>
+    </div>
+    <div id="kr-archive-box" style="display:none;margin-top:12px;padding:12px;border-radius:var(--r-sm);background:var(--amber-light);font-size:13px;">
+      <div id="kr-archive-msg" style="font-weight:600;margin-bottom:8px;"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;"><input type="radio" name="kr-arch" value="archive" checked> Archive its KPIs with it (history kept)</label>
+      <label style="display:flex;gap:8px;align-items:center;"><input type="radio" name="kr-arch" value="move"> Move its KPIs to <select id="kr-move-to" style="margin-left:4px;"></select></label>
+      <div style="margin-top:10px;"><button class="btn btn-sm btn-danger" onclick="confirmArchiveRole()"><i class="ti ti-archive"></i> Archive role</button></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger btn-sm" id="kr-arch-btn" style="margin-right:auto;" onclick="startArchiveRole()"><i class="ti ti-archive"></i> Archive role</button>
+      <button class="btn" onclick="closeModal('kpi-role')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveKpiRole()"><i class="ti ti-check"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- GOALS: MANAGE ROLES -->
+<div class="overlay" id="modal-kpi-roles">
+  <div class="modal" style="width:520px;">
+    <div class="modal-head"><h2>Manage roles</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('kpi-roles')"><i class="ti ti-x"></i></button></div>
+    <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">Use the arrows to change the order roles appear in (on the Goals tab and in the reports).</div>
+    <div id="kr-list"></div>
+    <div class="modal-foot"><button class="btn" onclick="openKpiRole()"><i class="ti ti-plus"></i> Add role</button><button class="btn btn-primary" onclick="closeModal('kpi-roles')">Done</button></div>
+  </div>
+</div>
+
+<!-- GOALS: HISTORY -->
+<div class="overlay" id="modal-kpi-history">
+  <div class="modal" style="width:620px;">
+    <div class="modal-head"><h2 id="kh-title">History</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('kpi-history')"><i class="ti ti-x"></i></button></div>
+    <div id="kh-body" style="overflow-x:auto;"></div>
+  </div>
+</div>
+
+<!-- GOALS: MARKETING SPEND -->
+<div class="overlay" id="modal-mkt-spend">
+  <div class="modal" style="width:520px;">
+    <div class="modal-head"><h2>Marketing spend</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('mkt-spend')"><i class="ti ti-x"></i></button></div>
+    <div class="form-grid"><div class="field"><label>Month</label><input id="ms-month" type="month" onchange="fillMarketingSpend()"></div></div>
+    <div id="ms-rows" style="margin-top:8px;"></div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:6px;">Channel names match lead sources, so cost per lead = spend ÷ leads from that source.</div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('mkt-spend')">Cancel</button><button class="btn btn-primary" id="ms-save-btn" onclick="saveMarketingSpend()"><i class="ti ti-check"></i> Save</button></div>
+  </div>
+</div>
+
 <!-- INCIDENT MODAL -->
 <div class="overlay" id="modal-incident">
   <div class="modal" style="width:620px;">
@@ -2416,6 +2636,8 @@ async function handleAuthSession(event,session){
     await loadD2D();
     await detect1b1();
     await loadIncidents();
+    await detectGoals();
+    await loadGoals(false);
     applySettingsOnLoad();
     document.getElementById('dash-metrics').innerHTML='<div style="padding:20px;font-size:13px;color:#666;">All loaded. Leads: '+allLeads.length+', Comms: '+allComms.length+'</div>';
     renderDashboard();
@@ -3297,11 +3519,11 @@ async function d2dPlotMap(){
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────
-const pageTitles={incidents:'Incidents',d2d:'Door-to-Door',dashboard:'Dashboard',leads:'Leads',customers:'Customers',accounts:'Accounts',recurring:'Recurring Jobs',pipeline:'Pipeline',jobs:'Jobs & Revenue',calendar:'Calendar',comms:'All Communications',outreach:'Outreach',connections:'Connections',referrals:'Referral Tracker',analytics:'Analytics',map:'Territory Map',research:'Research',embed:'Website Form'};
+const pageTitles={goals:'Goals',incidents:'Incidents',d2d:'Door-to-Door',dashboard:'Dashboard',leads:'Leads',customers:'Customers',accounts:'Accounts',recurring:'Recurring Jobs',pipeline:'Pipeline',jobs:'Jobs & Revenue',calendar:'Calendar',comms:'All Communications',outreach:'Outreach',connections:'Connections',referrals:'Referral Tracker',analytics:'Analytics',map:'Territory Map',research:'Research',embed:'Website Form'};
 function refreshAll(){
   renderDashboard();
   const active=document.querySelector('.nav-item.active');
-  if(active){const p=active.dataset.page;if(p==='leads')renderLeads();if(p==='customers')renderCustomers();if(p==='pipeline')renderPipeline();if(p==='jobs')renderJobs();if(p==='calendar')renderCalendar();if(p==='comms')renderComms();if(p==='connections')renderConnections();if(p==='referrals')renderReferrals();if(p==='analytics')renderAnalytics();if(p==='incidents')renderIncidents();}
+  if(active){const p=active.dataset.page;if(p==='leads')renderLeads();if(p==='customers')renderCustomers();if(p==='pipeline')renderPipeline();if(p==='jobs')renderJobs();if(p==='calendar')renderCalendar();if(p==='comms')renderComms();if(p==='connections')renderConnections();if(p==='goals')renderGoals();if(p==='analytics')renderAnalytics();if(p==='incidents')renderIncidents();}
 }
 
 // ── Record links from the report emails: #open/<kind>/<id> ──────────────────
@@ -3318,13 +3540,14 @@ function openFromHash(){
   if(kind==='incident'){go('incidents');loadIncidents().then(()=>{renderIncidents();if(allIncidents.some(i=>i.id===id))openIncident(id);else gone('incident');});return;}
   if(kind==='recurring'){if(!allRecurring.some(r=>r.id===id))return gone('recurring contract');go('recurring');viewRecurring(id);return;}
   if(kind==='event'){if(!allEvents.some(e=>e.id===id))return gone('event');go('calendar');viewEvent(id);return;}
+  if(kind==='kpi'){go('goals');(gLoaded?Promise.resolve():loadGoals(false)).then(()=>{if(!gKpis.some(k=>k.id===id))return gone('KPI');const k=gKpis.find(x=>x.id===id);if(k.source==='manual'&&k.status==='Active')openKpiEntry(id);else openKpi(id);});return;}
 }
 window.addEventListener('hashchange',()=>{if(currentUser)openFromHash();});
 // ── Settings → Reports ───────────────────────────────────────────────────────
 const RS_SECTIONS={
-  daily:[['weather','Weather'],['attention','Fix today'],['pace','Revenue pace'],['schedule','Today\'s schedule'],['tasks','Tasks by founder'],['daily_goals','Daily goals'],['pipeline','Pipeline'],['yesterday','Yesterday\'s numbers']],
-  weekly:[['standout','What stood out'],['goals','Weekly goals'],['pace','Month and quarter pace'],['tiles','The numbers'],['jobs','Jobs completed'],['pipeline','Pipeline'],['sources','Where leads came from'],['d2d','Door-to-door'],['open','Still open']],
-  monthly:[['goals','Monthly goals'],['weeks','Revenue by week'],['sources','Lead source value'],['discounts','Discounts given'],['next','Next month\'s goal'],['quarter','Quarter review (Jan, Apr, Jul, Oct)']]};
+  daily:[['weather','Weather'],['attention','Fix today'],['pace','Revenue pace'],['schedule','Today\'s schedule'],['tasks','Tasks by founder'],['daily_goals','Daily goals'],['kpis','Goals by person'],['pipeline','Pipeline'],['yesterday','Yesterday\'s numbers']],
+  weekly:[['standout','What stood out'],['goals','Weekly goals'],['kpis','Goals by person'],['pace','Month and quarter pace'],['tiles','The numbers'],['jobs','Jobs completed'],['pipeline','Pipeline'],['sources','Where leads came from'],['d2d','Door-to-door'],['open','Still open']],
+  monthly:[['goals','Monthly goals'],['kpis','Goals by person'],['weeks','Revenue by week'],['sources','Lead source value'],['discounts','Discounts given'],['next','Next month\'s goal'],['quarter','Quarter review (Jan, Apr, Jul, Oct)']]};
 const RS_CHECKS=[['followups','Follow-ups due or overdue'],['booked_past','Booked jobs with a past date'],['missing_price','Completed jobs missing a price or date'],['missing_crew','Completed jobs with no "Completed by"'],['svc_prices','Completed jobs missing per-service prices'],['no_phone','Open leads with no phone'],['no_owner','New leads with no owner after 2 days'],['recurring_overdue','Recurring visits overdue'],['door_unmapped','Doors not on the map']];
 const RS_GOALS=[['jobs_month','Jobs completed per month',''],['avg_ticket','Average ticket','$'],['leads_month','New leads per month',''],['booked_rate','Booked rate','%'],['quote_rate','Quote → job rate','%'],['doors_month','Doors per month (team)',''],['quotes_month','Quotes given per month (team)',''],['new_customers_month','New customers per month',''],['repeat_customers_month','Repeat customers per month','']];
 let rsSettings=null;
@@ -3343,7 +3566,8 @@ async function loadReportSettings(){
   const perRows=(k,ph)=>per(k).map(([p,v])=>rsPerRow(k,p,v,ph)).join('');
   body.innerHTML=rep('daily','Daily report','Every day at 7:00am.')+rep('weekly','Weekly report','Mondays at 7:05am.')+rep('monthly','Monthly report','The 1st of each month at 7:10am.')
    +`<div class="record-section"><div class="record-section-title">"Fix today" checks</div><div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">All checks run by default, including any added later. Untick one only to stop it appearing in the daily email. Each lists every record that needs fixing, with a link to it.</div><div class="d2d-checks">${RS_CHECKS.map(([k,l])=>box('rs-chk-'+k,l,chk(k))).join('')}</div></div>`
-   +`<div class="record-section"><div class="record-section-title">Report goals</div>
+   +(hasGoals?`<div class="record-section"><div class="record-section-title">Report goals</div><div style="font-size:13px;">Goals now live in the <a style="color:var(--teal-600);cursor:pointer;font-weight:600;" onclick="nav(document.querySelector('.nav-item[data-page=&quot;goals&quot;]'))">Goals tab</a>, per KPI and per person. The reports read them from there. Pick which KPIs show in which report on each KPI.</div></div>`:'')
+   +(hasGoals?'':`<div class="record-section"><div class="record-section-title">Report goals</div>
      <div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;">Company-wide goals the reports compare against. Daily and weekly goals are worked out from these. Per-person goals come with the Goals tab, which will take these over.</div>
      <div class="form-grid">
        <div class="field"><label>Revenue goal per month ($)</label><input id="rs-g-revenue_month" type="number" value="${esc(String(gv('revenue_month')))}"></div>
@@ -3351,7 +3575,7 @@ async function loadReportSettings(){
        <div class="field span2"><label>Different revenue goal for a month</label><div id="rs-per-revenue_month">${perRows('revenue_month','2027-01')}</div><button type="button" class="btn btn-sm" onclick="rsAddPer('revenue_month','2027-01')"><i class="ti ti-plus"></i> Add a month</button></div>
        <div class="field span2"><label>Different revenue goal for a quarter</label><div id="rs-per-revenue_quarter">${perRows('revenue_quarter','2027-Q1')}</div><button type="button" class="btn btn-sm" onclick="rsAddPer('revenue_quarter','2027-Q1')"><i class="ti ti-plus"></i> Add a quarter</button></div>
        ${RS_GOALS.map(([k,l,u])=>`<div class="field"><label>${esc(l)}${u?` (${u})`:''}</label><input id="rs-g-${k}" type="number" value="${esc(String(gv(k)))}"></div>`).join('')}
-     </div></div>`;
+     </div></div>`);
 }
 function rsPerRow(k,p,v,ph){return`<div class="rs-per" data-k="${k}" style="display:flex;gap:8px;margin-bottom:6px;"><input class="rs-per-p" value="${esc(p||'')}" placeholder="${ph}" aria-label="Period" style="flex:0 1 120px;"><input class="rs-per-v" type="number" value="${esc(String(v??''))}" placeholder="Goal $" aria-label="Goal" style="flex:1 1 120px;"><button type="button" class="btn btn-sm" aria-label="Remove" onclick="this.parentNode.remove()"><i class="ti ti-x"></i></button></div>`;}
 function rsAddPer(k,ph){document.getElementById('rs-per-'+k).insertAdjacentHTML('beforeend',rsPerRow(k,'','',ph));}
@@ -3362,6 +3586,7 @@ async function saveReportSettings(){
   for(const r of ['daily','weekly','monthly']){S[r]=S[r]||{};S[r].on=c('rs-on-'+r);S[r].sections={};RS_SECTIONS[r].forEach(([k])=>S[r].sections[k]=c(`rs-${r}-${k}`));}
   S.checks={};RS_CHECKS.forEach(([k])=>S.checks[k]=c('rs-chk-'+k));
   S.goals=S.goals||{};
+  if(!hasGoals){
   for(const k of ['revenue_month','revenue_quarter']){
     const by={};let bad='';
     document.querySelectorAll(`#rs-per-${k} .rs-per`).forEach(row=>{const p=row.querySelector('.rs-per-p').value.trim(),v=row.querySelector('.rs-per-v').value;if(!p&&!v)return;
@@ -3370,6 +3595,7 @@ async function saveReportSettings(){
     S.goals[k]={default:n('rs-g-'+k),by_period:by};
   }
   RS_GOALS.forEach(([k])=>S.goals[k]=n('rs-g-'+k));
+  }
   const btn=document.getElementById('rs-save-btn');btn.disabled=true;
   const{error}=await sb.from('report_settings').upsert([{id:'main',settings:S,updated_at:new Date().toISOString()}],{onConflict:'id'});
   btn.disabled=false;
@@ -3536,6 +3762,638 @@ async function deleteIncident(){
   const{error}=await sb.from('incidents').delete().eq('id',id);
   if(error){alert('Delete failed: '+error.message);return;}
   allIncidents=allIncidents.filter(x=>x.id!==id);closeModal('incident');renderIncidents();
+}
+
+
+// ── Phase 1b-3: Goals tab ─────────────────────────────────────────────────────
+let hasGoals=false,gRoles=[],gKpis=[],gPeople=[],gDates=[],gBoard={},gSpend=[],gLoaded=false;
+const KPI_MEASURES=[['leads_new','New leads (by lead owner)'],['leads_social','Leads from Instagram / Facebook / TikTok'],['leads_website','Leads from the website form'],
+  ['marketing_spend','Marketing spend entered'],['cost_per_lead','Cost per lead (spend ÷ leads from paid channels)'],
+  ['revenue','Revenue (completed jobs, after discounts)'],['revenue_commercial','Revenue, Commercial'],['revenue_government','Revenue, Government'],
+  ['jobs_completed','Jobs completed (by "Completed by")'],['customers_served','Customers served'],['avg_ticket','Average ticket (by lead owner)'],
+  ['booked_rate','Booked rate (by lead owner)'],['quote_rate','Quote → job rate (by lead owner)'],['new_customers','New customers (by lead owner)'],
+  ['repeat_customers','Repeat customers'],['repeat_share','Repeat customer revenue share (last 12 months)'],['retention','Customer retention (last 12 months)'],
+  ['recurring_new','New recurring plans'],['review_rate','Review rate'],['redo_rate','Redo rate'],
+  ['incidents_damage','Property damage incidents'],['incidents_injury','Injuries'],['claims_filed','Insurance claims filed'],
+  ['doors','Doors knocked (by knocker)'],['conversations','Conversations (doors not "No one home")'],['d2d_leads_per100','D2D leads per 100 doors'],
+  ['agents_contacted','Agents emailed or called (Connections → Contacted)'],['agents_talking','Agents connected with (Connections → Talking)'],
+  ['partnerships_new','New Partner accounts (by Account owner)'],['quotes_written','Quotes written (by who quoted)'],['jobs_booked','Jobs booked from my leads'],
+  ['discounts_given','Discounts given ($)'],['upsell_rate','Upsell rate'],['','Not available yet (Auto later)']];
+const KPI_PCT_MEASURES=['booked_rate','quote_rate','repeat_share','retention','review_rate','redo_rate','upsell_rate','d2d_leads_per100'];
+const KPI_ADD_KIND={revenue:1,revenue_commercial:1,revenue_government:1,discounts_given:1,marketing_spend:1,customers_served:1,repeat_customers:1};
+const KPI_PERIOD_LBL={day:'Day',week:'Week',month:'Month',quarter:'Quarter',year:'Year',custom:'Custom'};
+const KPI_DOW=['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MKT_CHANNELS=['Google Ads','Meta Ads','Instagram','Facebook','TikTok','Flyer / Door hanger','Other'];
+
+async function detectGoals(){
+  try{const{error}=await sb.from('kpis').select('id').limit(1);hasGoals=!error;}catch(e){hasGoals=false;}
+}
+async function loadGoals(withBoard){
+  if(!hasGoals)return;
+  try{
+    const [r,k,p,d,s]=await Promise.all([sb.from('kpi_roles').select('*').order('sort'),sb.from('kpis').select('*').order('sort'),
+      sb.from('kpi_people').select('*'),sb.from('kpi_dates').select('*'),sb.from('marketing_spend').select('*')]);
+    if(r.error||k.error)throw(r.error||k.error);
+    gRoles=r.data||[];gKpis=k.data||[];gPeople=p.data||[];gDates=d.data||[];gSpend=s.data||[];gLoaded=true;
+    if(withBoard){const{data,error}=await sb.rpc('ppp_kpi_board',{p_date:calDateStr(new Date())});if(error)throw error;gBoard={};(data||[]).forEach(b=>gBoard[b.id]=b);}
+  }catch(e){console.warn('goals',e);}
+}
+function kpiPeople(k){return gPeople.filter(p=>p.kpi_id===k.id).sort((a,b)=>(b.is_lead?1:0)-(a.is_lead?1:0)||D2D_TEAM.indexOf(a.person)-D2D_TEAM.indexOf(b.person));}
+function kpiRole(k){return gRoles.find(r=>r.id===k.role_id);}
+function kpiAdditive(k){if(k.source==='auto'&&k.measure)return !KPI_PCT_MEASURES.includes(k.measure)&&!['avg_ticket','cost_per_lead'].includes(k.measure);return k.unit==='number'||k.unit==='money';}
+function kpiFmt(v,unit,st){
+  if((v==null||v==='')&&!st)return'–';const n=+v;
+  if(unit==='money')return'$'+Math.round(n).toLocaleString('en-US');
+  if(unit==='percent')return(Math.round(n*10)/10).toLocaleString('en-US')+'%';
+  if(unit==='yesno')return n>=1?'Yes':'No';
+  if(unit==='status')return st||({3:'Ahead',2:'On target',1:'Behind'}[n]||'–');
+  return(Math.round(n*100)/100).toLocaleString('en-US');
+}
+// Same rules as ppp_kpi_level() in the SQL
+function kpiLevel(actual,goal,k,additive,timePct){
+  if(goal==null||actual==null)return null;const a=+actual,g=+goal;
+  if(k.unit==='yesno')return a>=1?'green':'red';
+  if(k.unit==='status')return a>=2?'green':'red';
+  const y=+k.yellow_pct||90,r=+k.red_pct||75;
+  if(k.better==='lower'){if(g===0)return a<=0?'green':'red';const q=100*a/g;return q<=200-y?'green':q<=200-r?'yellow':'red';}
+  const exp=additive&&timePct<100?g*Math.max(timePct,1)/100:g;if(exp<=0)return'green';
+  const q=100*a/exp;return q>=y?'green':q>=r?'yellow':'red';
+}
+const KPI_LVL_COL={green:['var(--green-600)','#3B6D11'],yellow:['#BA7517','#7a4a0c'],red:['#A32D2D','#A32D2D']};
+function kpiBar(actual,goal,lvl,small){
+  const pctv=goal>0?Math.max(0,Math.min(100,100*actual/goal)):0;const h=small?6:8;
+  return`<div class="g-bar" style="height:${h}px;"><div style="width:${pctv}%;height:${h}px;background:${lvl?KPI_LVL_COL[lvl][0]:'var(--ink-4,#9aa)'};border-radius:${h/2}px;"></div></div>`;
+}
+function kpiResult(k,row,b){
+  if(k.track_only)return'<span class="g-muted">Track only</span>';
+  if(row.goal==null)return'<span class="g-muted">No goal set</span>';
+  if(row.actual==null&&!row.status_text)return k.source==='manual'?'<span class="g-muted">Not entered yet</span>':'<span class="g-muted">No data yet</span>';
+  const add=b?b.additive:kpiAdditive(k),tp=b?+b.time_pct:100;
+  const lvl=kpiLevel(row.actual,row.goal,k,add,tp);
+  const closed=tp>=100;let txt;
+  if(k.unit==='yesno'||k.unit==='status')txt=lvl==='green'?'Done':'Not yet';
+  else if(k.better==='lower')txt=lvl==='green'?'On target':lvl==='yellow'?'Watch':'Over';
+  else{const q=row.goal>0?Math.round(100*row.actual/row.goal):100;txt=q+'%'+(!closed&&add?` · ${Math.round(tp)}% of ${b?b.label:'period'} gone`:'')+(lvl==='yellow'?` · yellow under ${k.yellow_pct}%`:lvl==='red'?` · red under ${k.red_pct}%`:'');}
+  return`<span style="font-size:12px;font-weight:600;color:${lvl?KPI_LVL_COL[lvl][1]:'var(--ink-3)'};">${esc(txt)}</span>`;
+}
+function kpiReportsLabel(k){const r=k.reports||{};const a=[];if(r.daily)a.push('Daily');if(r.weekly)a.push('Weekly');if(r.monthly)a.push('Monthly');if(r.quarterly)a.push('Quarterly');
+  if(Array.isArray(r.days)&&r.days.length)a.push('Some days');return a.length?a.join(' · '):'<span class="g-muted">Not in reports</span>';}
+function kpiDueLabel(k){
+  const ds=gDates.filter(d=>d.kpi_id===k.id&&d.kind==='due').map(kpiRuleLabel);
+  const parts=[];if(ds.length)parts.push(ds.join(', '));if(k.review_date)parts.push('review '+fmtShortDate(k.review_date).replace(/, \d{4}$/,''));
+  return parts.length?esc(parts.join(' · ')):'<span class="g-muted">—</span>';
+}
+function kpiRuleLabel(d){
+  if(d.on_date)return fmtShortDate(d.on_date).replace(/, \d{4}$/,'');const r=String(d.rule||''),v=r.split(':')[1];
+  if(r.startsWith('weekly:'))return KPI_DOW[+v]+'s';
+  if(r.startsWith('monthly_day:'))return+v>=28?'Month end':'Day '+v+' monthly';
+  if(r.startsWith('monthly_last:'))return'Last '+KPI_DOW[+v]+' of the month';
+  if(r==='period_end')return'Period end';if(r==='quarter_end')return'Quarter end';
+  if(r.startsWith('yearly:'))return'Yearly '+v;return r;
+}
+// Mirrors ppp_kpi_due_on()
+function kpiDueOn(d,ds,period){
+  if(d.on_date)return String(d.on_date).slice(0,10)===ds;
+  const dt=new Date(ds+'T12:00:00'),iso=((dt.getDay()+6)%7)+1,r=String(d.rule||''),v=r.split(':')[1];
+  const last=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();
+  if(r.startsWith('weekly:'))return String(iso)===v;
+  if(r.startsWith('monthly_day:'))return dt.getDate()===Math.min(+v,last);
+  if(r.startsWith('monthly_last:'))return String(iso)===v&&dt.getDate()+7>last;
+  if(r==='period_end'){const p=period||'month';if(p==='day')return true;if(p==='week')return iso===7;if(p==='month')return dt.getDate()===last;
+    if(p==='quarter')return dt.getDate()===last&&[2,5,8,11].includes(dt.getMonth());if(p==='year')return ds.slice(5)==='12-31';return false;}
+  if(r==='quarter_end')return dt.getDate()===last&&[2,5,8,11].includes(dt.getMonth());
+  if(r.startsWith('yearly:'))return ds.slice(5)===v;
+  return false;
+}
+// Period keys, same as ppp_pkey() / ppp_pstart()
+function kpiPStart(p,ds){const d=new Date(ds+'T12:00:00');
+  if(p==='week'){d.setDate(d.getDate()-((d.getDay()+6)%7));}
+  else if(p==='month')d.setDate(1);else if(p==='quarter'){d.setMonth(Math.floor(d.getMonth()/3)*3,1);}else if(p==='year'){d.setMonth(0,1);}
+  return calDateStr(d);}
+function kpiPKey(p,s){const d=new Date(s+'T12:00:00');
+  if(p==='day')return s;if(p==='month')return s.slice(0,7);if(p==='quarter')return s.slice(0,4)+'-Q'+(Math.floor(d.getMonth()/3)+1);if(p==='year')return s.slice(0,4);
+  if(p==='week'){const t=new Date(d);t.setDate(t.getDate()+3-((t.getDay()+6)%7));const y=t.getFullYear();const w1=new Date(y,0,4,12);const wk=1+Math.round(((t-w1)/86400000-3+((w1.getDay()+6)%7))/7);return y+'-W'+String(wk).padStart(2,'0');}
+  return'custom';}
+function kpiPLabel(p,s){const d=new Date(s+'T12:00:00');if(p==='day')return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  if(p==='week')return'Week of '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'});if(p==='month')return d.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  if(p==='quarter')return'Q'+(Math.floor(d.getMonth()/3)+1)+' '+d.getFullYear();if(p==='year')return String(d.getFullYear());return'This period';}
+function kpiPrevStart(p,s){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-1);return kpiPStart(p,calDateStr(d));}
+
+async function initGoals(){
+  const miss=document.getElementById('g-missing'),main=document.getElementById('g-main');
+  if(!hasGoals){miss.style.display='block';main.style.display='none';return;}
+  miss.style.display='none';main.style.display='block';
+  document.getElementById('g-roles').innerHTML='<div class="card" style="text-align:center;"><span class="spinner"></span></div>';
+  await loadGoals(true);renderGoals();
+}
+function renderGoals(){
+  if(!hasGoals)return;
+  const fP=document.getElementById('g-f-person').value,fPer=document.getElementById('g-f-period').value,fS=document.getElementById('g-f-status').value,showArch=document.getElementById('g-f-archived').checked;
+  const now=new Date();
+  document.getElementById('g-sub').textContent=now.toLocaleDateString('en-US',{month:'long',year:'numeric'})+' · actuals update each time you open this tab';
+  const kpiOk=k=>(fS==='all'||k.status===fS)&&(!fPer||k.period===fPer)&&(!fP||kpiPeople(k).some(p=>p.person===fP)||(!kpiPeople(k).length&&String((kpiRole(k)||{}).owner||'').includes(fP)));
+  const roles=gRoles.filter(r=>showArch||fS==='Archived'||r.status!=='Archived');
+  // tiles (team level, active KPIs with a goal)
+  let on=0,watch=0,off=0,act=0;
+  gKpis.filter(k=>k.status==='Active'&&kpiOk(k)).forEach(k=>{act++;const b=gBoard[k.id];if(!b)return;const t=(b.rows||[]).find(x=>x.who==='_team')||{};
+    const row=fP&&k.split?(b.rows||[]).find(x=>x.who===fP)||t:t;
+    const lvl=k.track_only?null:kpiLevel(row.actual,row.goal,k,b.additive,+b.time_pct);if(lvl==='green')on++;else if(lvl==='yellow')watch++;else if(lvl==='red')off++;});
+  document.getElementById('g-tiles').innerHTML=`<div class="metric"><div class="metric-label">Active KPIs</div><div class="metric-value">${act}</div></div>
+    <div class="metric green"><div class="metric-label">On track</div><div class="metric-value">${on}</div></div>
+    <div class="metric amber"><div class="metric-label">Watch (yellow)</div><div class="metric-value">${watch}</div></div>
+    <div class="metric" style="border-color:#f0c9c9;"><div class="metric-label">Off track (red)</div><div class="metric-value" style="color:#A32D2D;">${off}</div></div>`;
+  // next period's goals still to set
+  const need=gKpis.filter(k=>k.status==='Active'&&gBoard[k.id]&&gBoard[k.id].next_missing);
+  const endSoon=now.getDate()>=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-6||now.getDate()<=3;
+  document.getElementById('g-banner').innerHTML=!need.length?'':!endSoon&&!window._gBannerOpen?`<div style="font-size:13px;margin:-4px 0 14px;color:#7a4a0c;">${need.length} KPI${need.length===1?'':'s'} still need${need.length===1?'s':''} next period's goal (reminders start in the last week of the month). <a class="g-link" onclick="window._gBannerOpen=true;renderGoals()">Show</a></div>`:`<div class="card" style="background:${endSoon?'var(--amber-light)':'var(--surface)'};margin-bottom:14px;padding:14px 16px;">
+    <div style="font-weight:600;font-size:14px;">${need.length} KPI${need.length===1?' needs':'s need'} a new goal each period${endSoon?' — set them now':''}</div>
+    <div style="font-size:12px;color:var(--ink-2);margin:4px 0 8px;">These started from a one-month number (like "Jan: 200 each"). Until you set the next period's goal they keep using the current one, and the daily report reminds you in the last days of each month.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">${need.map(k=>`<button class="btn btn-sm" onclick="openKpi('${k.id}')">${esc(k.name)} · set ${esc(gBoard[k.id].next_label)}</button>`).join('')}</div>
+    <div style="margin-top:8px;"><button class="btn btn-sm" onclick="kpiKeepGoals()"><i class="ti ti-copy"></i> Keep the same goals for next period</button></div></div>`;
+  // role sections
+  const collapsed=window._gCollapsed||(window._gCollapsed=new Set());
+  let html='';const empty=[];
+  roles.forEach(r=>{
+    const ks=gKpis.filter(k=>k.role_id===r.id&&kpiOk(k));
+    const allK=gKpis.filter(k=>k.role_id===r.id&&k.status!=='Archived');
+    if(!ks.length){if(!allK.length&&r.status!=='Archived')empty.push(r);if(r.status!=='Archived')return;}
+    const isC=collapsed.has(r.id);
+    html+=`<section class="card g-role" style="margin-bottom:12px;padding:0;">
+      <div class="g-role-head" onclick="kpiToggleRole('${r.id}')"><div><i class="ti ti-chevron-${isC?'right':'down'}" style="color:var(--ink-3);"></i> <span style="font-size:16px;font-weight:700;">${esc(r.name)}</span> <span class="g-muted" style="font-size:13px;">· ${esc(r.owner||'No owner')} · ${allK.length} KPI${allK.length===1?'':'s'}${r.status==='Archived'?' · archived':''}</span></div>
+        <div style="display:flex;gap:12px;font-size:13px;" onclick="event.stopPropagation()">${r.status==='Archived'?`<a class="g-link" onclick="restoreRole('${r.id}')">Restore</a><a class="g-link" style="color:#A32D2D;" onclick="deleteRoleForever('${r.id}')">Delete forever</a>`:`<a class="g-link" onclick="openKpiRole('${r.id}')">Rename</a><a class="g-link" onclick="openKpiRole('${r.id}',true)">Archive role</a><a class="g-link" onclick="openKpi(null,'${r.id}')">+ KPI here</a>`}</div></div>
+      ${isC?'':`<div class="g-scroll"><div class="g-table"><div class="g-row g-head"><span>KPI</span><span>People</span><span>Period</span><span>Actual / goal</span><span>Progress</span><span>In reports</span><span>Due · review</span><span></span></div>
+      ${ks.map(k=>kpiRowHtml(k,fP)).join('')||'<div class="g-row"><span class="g-muted">No KPIs match the filters.</span></div>'}</div></div>`}
+    </section>`;
+  });
+  // KPIs with no role
+  const orphan=gKpis.filter(k=>(!k.role_id||!gRoles.some(r=>r.id===k.role_id))&&kpiOk(k));
+  if(orphan.length)html+=`<section class="card g-role" style="margin-bottom:12px;padding:0;"><div class="g-role-head"><div><span style="font-size:16px;font-weight:700;">No role</span></div></div><div class="g-scroll"><div class="g-table">${orphan.map(k=>kpiRowHtml(k,fP)).join('')}</div></div></section>`;
+  if(empty.length)html+=`<section class="card" style="border-style:dashed;margin-bottom:12px;"><div style="font-weight:700;font-size:14px;">Roles with no KPIs yet</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">${empty.map(r=>`<button class="btn btn-sm" style="background:var(--teal-50);color:var(--teal-700);" onclick="openKpi(null,'${r.id}')">${esc(r.name)}</button>`).join('')}</div>
+    <div class="g-muted" style="font-size:12px;margin-top:8px;">Click a role to add its first KPI.</div></section>`;
+  // archived KPIs list (with restore / delete forever)
+  if(showArch||fS==='Archived'){
+    const ak=gKpis.filter(k=>k.status==='Archived');
+    html+=`<section class="card" style="background:var(--bg,#eeede8);margin-bottom:12px;"><div style="font-weight:700;font-size:14px;">Archived KPIs</div>
+      ${ak.length?ak.map(k=>`<div class="g-arch-row"><span>${esc(k.name)} <span class="g-muted" style="font-size:12px;">· ${esc((kpiRole(k)||{}).name||'No role')}${k.archived_at?' · archived '+fmtShortDate(k.archived_at):''} · history kept</span></span>
+        <span style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="restoreKpi('${k.id}')">Restore</button><button class="btn btn-sm btn-danger" onclick="deleteKpiForever('${k.id}')">Delete forever</button></span></div>`).join(''):'<div class="g-muted" style="font-size:13px;margin-top:8px;">None.</div>'}
+      <div class="g-muted" style="font-size:12px;margin-top:8px;">Delete forever asks you to type the name and removes its history.</div></section>`;
+  }
+  document.getElementById('g-roles').innerHTML=html||'<div class="card g-muted">No KPIs match the filters.</div>';
+}
+function kpiToggleRole(id){const c=window._gCollapsed||(window._gCollapsed=new Set());c.has(id)?c.delete(id):c.add(id);renderGoals();}
+function kpiRowHtml(k,fP){
+  const b=gBoard[k.id]||{rows:[],time_pct:100,label:''},ppl=kpiPeople(k);
+  const team=(b.rows||[]).find(x=>x.who==='_team')||{};
+  const pending=k.source==='auto'&&!k.measure;
+  const sub=[pending?(k.auto_later||'Auto later'):k.source==='auto'?'Auto':'Manual',k.split?'split by person':'',k.status!=='Active'?k.status:'',k.goal_text||''].filter(Boolean).join(' · ');
+  const lvl=k.track_only?null:kpiLevel(team.actual,team.goal,k,b.additive,+b.time_pct);
+  const actualTxt=pending?'<span class="g-muted">—</span>':`<b>${kpiFmt(team.actual,k.unit,team.status_text)}</b>${k.track_only?'':' / '+kpiFmt(team.goal,k.unit)}`;
+  const enterBtn=k.source==='manual'&&k.status!=='Archived'?`<button class="btn btn-sm" onclick="openKpiEntry('${k.id}')">Enter</button>`:'';
+  let h=`<div class="g-row">
+    <span data-l=""><a class="g-kname" onclick="openKpi('${k.id}')">${esc(k.name)}</a><br><span class="g-muted" style="font-size:12px;">${esc(sub)}</span>${b.next_missing?`<br><a class="g-link" style="font-size:12px;color:#7a4a0c;" onclick="openKpi('${k.id}')">Set ${esc(b.next_label)} goal</a>`:''}</span>
+    <span data-l="People">${esc(ppl.map(p=>p.person+(p.is_lead&&ppl.length>1?' (lead)':'')).join(', ')||(kpiRole(k)||{}).owner||'—')}</span>
+    <span data-l="Period">${esc(KPI_PERIOD_LBL[k.period]||k.period)}<br><span class="g-muted" style="font-size:12px;">${esc(b.label||'')}</span></span>
+    <span data-l="Actual / goal">${actualTxt}</span>
+    <span data-l="Progress">${pending?'<span class="g-muted" style="font-size:12px;">Waiting on a later phase</span>':(!k.track_only&&team.goal!=null&&team.actual!=null&&!['yesno','status'].includes(k.unit)&&k.better!=='lower'?kpiBar(+team.actual,+team.goal,lvl):'')+kpiResult(k,team,b)}</span>
+    <span data-l="In reports" class="g-hide-phone" style="font-size:12px;">${kpiReportsLabel(k)}</span>
+    <span data-l="Due · review" class="g-hide-phone" style="font-size:12px;">${kpiDueLabel(k)}</span>
+    <span class="g-actions">${enterBtn}<a class="g-link" onclick="openKpi('${k.id}')">Edit</a><a class="g-link" onclick="openKpiHistory('${k.id}')">History</a></span></div>`;
+  if(k.split&&!pending){
+    (b.rows||[]).filter(x=>x.who!=='_team').sort((a,c)=>(a.who==='General')-(c.who==='General')).forEach(x=>{
+      if(fP&&x.who!==fP&&x.who!=='General')return;
+      if(x.who==='General'&&!(+x.n>0))return;
+      const pl=k.track_only?null:kpiLevel(x.actual,x.goal,k,b.additive,+b.time_pct);
+      h+=`<div class="g-row g-person"><span data-l="">${x.who==='General'?'General <span class="g-muted" style="font-size:12px;">(no one, or all three)</span>':esc(x.who)}</span><span></span><span></span>
+        <span data-l="Actual / goal"><b>${kpiFmt(x.actual,k.unit,x.status_text)}</b>${x.who==='General'||k.track_only?'':' / '+kpiFmt(x.goal,k.unit)}</span>
+        <span data-l="Progress">${x.who==='General'?'<span class="g-muted" style="font-size:12px;">No goal: counts toward the team total</span>':(!k.track_only&&x.goal!=null&&x.actual!=null&&k.better!=='lower'&&!['yesno','status'].includes(k.unit)?kpiBar(+x.actual,+x.goal,pl,true):'')+kpiResult(k,x,b)}</span><span></span><span></span><span></span></div>`;
+    });
+  }
+  return h;
+}
+// "Keep the same goals for next period": copies this period's goal into the next period's key
+async function kpiKeepGoals(){
+  const need=gKpis.filter(k=>k.status==='Active'&&gBoard[k.id]&&gBoard[k.id].next_missing);if(!need.length)return;
+  if(!confirm(`Copy this period's goal into the next period for ${need.length} KPI${need.length===1?'':'s'}?\n\nYou can still change any of them afterwards.`))return;
+  for(const k of need){
+    const b=gBoard[k.id],nk=b.next_key;const t=(b.rows||[]).find(x=>x.who==='_team')||{};
+    if(k.split){for(const p of kpiPeople(k)){const r=(b.rows||[]).find(x=>x.who===p.person)||{};if(r.goal==null)continue;
+        const gbp=Object.assign({},p.goal_by_period||{});gbp[nk]=+r.goal;await sb.from('kpi_people').update({goal_by_period:gbp}).eq('kpi_id',k.id).eq('person',p.person);}}
+    else if(t.goal!=null){const gbp=Object.assign({},k.goal_by_period||{});gbp[nk]=+t.goal;await sb.from('kpis').update({goal_by_period:gbp,updated_at:new Date().toISOString()}).eq('id',k.id);}
+  }
+  await loadGoals(true);renderGoals();
+}
+
+// ── KPI form ──
+function openKpi(id,roleId){
+  if(!hasGoals){alert('Run phase1b3_goals.sql in Supabase first.');return;}
+  const k=id?gKpis.find(x=>x.id===id):null;
+  window._kForm={k,people:k?kpiPeople(k).map(p=>({...p})):[]};
+  document.getElementById('modal-kpi-title').textContent=k?'Edit KPI':'New KPI';
+  document.getElementById('k-id').value=k?k.id:'';
+  document.getElementById('k-name').value=k?k.name:'';
+  document.getElementById('k-role').innerHTML=gRoles.filter(r=>r.status!=='Archived'||(k&&r.id===k.role_id)).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')+'<option value="">No role</option>';
+  document.getElementById('k-role').value=k?(k.role_id||''):(roleId||(gRoles[0]||{}).id||'');
+  document.getElementById('k-status').value=k?k.status:'Active';
+  document.getElementById('k-why').value=k?k.why||'':'';
+  const sel=window._kForm.people.map(p=>p.person);
+  if(!k&&roleId){const ro=gRoles.find(r=>r.id===roleId);personList(ro&&ro.owner).forEach(p=>sel.push(p));window._kForm.people=sel.map((p,i)=>({person:p,is_lead:i===0,goal:null,goal_by_period:{}}));}
+  document.getElementById('k-people').innerHTML=D2D_TEAM.map(p=>`<label class="d2d-check"><input type="checkbox" value="${p}" ${sel.includes(p)?'checked':''}> ${p}</label>`).join('');
+  document.getElementById('k-split').checked=k?!!k.split:sel.length>1;
+  document.getElementById('k-source').value=k?k.source:'manual';
+  document.getElementById('k-measure').innerHTML=KPI_MEASURES.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('');
+  document.getElementById('k-measure').value=k?(k.measure||''):'leads_new';
+  document.getElementById('k-unit').value=k?k.unit:'number';
+  document.getElementById('k-better').value=k?k.better:'higher';
+  document.getElementById('k-later').value=k?k.auto_later||'':'';
+  document.getElementById('k-period').value=k?k.period:'month';
+  document.getElementById('k-start').value=k&&k.start_date?k.start_date:'';document.getElementById('k-end').value=k&&k.end_date?k.end_date:'';
+  document.getElementById('k-track').checked=!!(k&&k.track_only);
+  document.getElementById('k-reset').checked=!!(k&&k.goal_reset);
+  document.getElementById('k-yellow').value=k?k.yellow_pct:90;document.getElementById('k-red').value=k?k.red_pct:75;
+  const su=(k&&k.step_up)||{};
+  document.getElementById('k-su-from').value=su.from??'';document.getElementById('k-su-fm').value=su.from_month||'';document.getElementById('k-su-to').value=su.to??'';document.getElementById('k-su-tm').value=su.to_month||'';
+  document.getElementById('k-goaltext').value=k?k.goal_text||'':'';
+  document.getElementById('k-baseline').value=k?k.baseline||'':'';
+  document.getElementById('k-review').value=k&&k.review_date?k.review_date:'';
+  const rp=(k&&k.reports)||{};
+  ['daily','weekly','monthly','quarterly'].forEach(x=>document.getElementById('k-r-'+x).checked=!!rp[x]);
+  const days=Array.isArray(rp.days)?rp.days.map(String):[];
+  document.getElementById('k-r-days').innerHTML=[1,2,3,4,5,6,7].map(i=>`<label class="d2d-check"><input type="checkbox" value="${i}" ${days.includes(String(i))?'checked':''}> ${KPI_DOW[i]}</label>`).join('');
+  document.getElementById('k-r-dates').value=days.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).join(', ');
+  document.getElementById('k-notes').value=k?k.notes||'':'';
+  // due dates
+  document.getElementById('k-dues').innerHTML='';
+  (k?gDates.filter(d=>d.kpi_id===k.id&&d.kind==='due'):[]).forEach(d=>kpiAddDue(d));
+  // goal by period rows
+  document.getElementById('k-gbp').innerHTML='';
+  // to-dos
+  const linked=(k&&Array.isArray(k.todo_ids))?k.todo_ids:[];
+  const todos=allTodos.filter(t=>t.status!=='Done'||linked.includes(t.id)).slice(0,80);
+  document.getElementById('k-todos').innerHTML=todos.length?todos.map(t=>`<label class="d2d-check" style="display:flex;"><input type="checkbox" value="${t.id}" ${linked.includes(t.id)?'checked':''}> ${esc(t.title)}<span class="g-muted" style="font-size:12px;margin-left:6px;">${esc(t.assignee||'')}${t.due_date?' · '+esc(t.due_date):''}</span></label>`).join(''):'<div class="g-muted" style="font-size:13px;">No open tasks.</div>';
+  document.getElementById('k-arch-btn').style.display=k?'':'none';
+  document.getElementById('k-arch-btn').innerHTML=k&&k.status==='Archived'?'<i class="ti ti-trash"></i> Delete forever':'<i class="ti ti-archive"></i> Archive KPI';
+  document.getElementById('k-history-link').style.display=k?'':'none';
+  kpiPeopleChanged(true);kpiSourceChanged();kpiUnitChanged();kpiPeriodChanged();kpiTrackChanged();
+  // fill goal + period overrides after unit/people are known
+  kpiSetGoalInput(k?k.goal:null);
+  const gb=Object.assign({},(k&&k.goal_by_period)||{});
+  const keys=new Set(Object.keys(gb));window._kForm.people.forEach(p=>Object.keys(p.goal_by_period||{}).forEach(x=>keys.add(x)));
+  [...keys].sort().forEach(key=>kpiAddGbp(key));
+  openModal('kpi');
+}
+function kpiFormPeople(){return [...document.querySelectorAll('#k-people input:checked')].map(i=>i.value);}
+function kpiPeopleChanged(first){
+  const sel=kpiFormPeople(),F=window._kForm;
+  const lead=document.getElementById('k-lead'),cur=first?((F.people.find(p=>p.is_lead)||F.people[0]||{}).person||''):lead.value;
+  lead.innerHTML=sel.length?sel.map(p=>`<option ${p===cur?'selected':''}>${p}</option>`).join(''):'<option value="">—</option>';
+  if(!first&&sel.length<2)document.getElementById('k-split').checked=false;
+  const split=document.getElementById('k-split').checked&&sel.length>1;
+  document.getElementById('k-pgoals-f').style.display=split?'':'none';
+  document.getElementById('k-goal-lbl').textContent=split?'Team goal (blank = add up the people)':'Goal';
+  const old={};document.querySelectorAll('#k-pgoals input').forEach(i=>old[i.dataset.p]=i.value);
+  document.getElementById('k-pgoals').innerHTML=sel.map(p=>{const v=old[p]!=null?old[p]:((F.people.find(x=>x.person===p)||{}).goal??'');
+    return`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;"><span style="width:80px;font-size:13px;">${p}</span><input type="number" step="any" data-p="${p}" value="${esc(String(v))}" aria-label="${p}'s goal" style="flex:1;"></div>`;}).join('');
+  // refresh per-person columns in the period rows
+  document.querySelectorAll('#k-gbp .k-gbp-row').forEach(row=>kpiGbpCells(row));
+}
+function kpiSourceChanged(){const auto=document.getElementById('k-source').value==='auto';document.getElementById('k-measure-f').style.display=auto?'':'none';
+  if(auto){const m=document.getElementById('k-measure').value;if(KPI_PCT_MEASURES.includes(m))document.getElementById('k-unit').value='percent';}}
+function kpiUnitChanged(){
+  const u=document.getElementById('k-unit').value,inp=document.getElementById('k-goal'),sel=document.getElementById('k-goal-sel');
+  const opts=u==='yesno'?[['1','Yes'],['0','No']]:u==='status'?[['3','Ahead'],['2','On target'],['1','Behind']]:null;
+  if(opts){const v=sel.value||inp.value;sel.innerHTML='<option value="">No goal</option>'+opts.map(([v2,l])=>`<option value="${v2}">${l}</option>`).join('');sel.value=v&&opts.some(o=>o[0]===String(v))?String(v):'';}
+  inp.style.display=opts?'none':'';sel.style.display=opts?'':'none';
+}
+function kpiSetGoalInput(v){document.getElementById('k-goal').value=v??'';const s=document.getElementById('k-goal-sel');if(s.style.display!=='none')s.value=v==null?'':String(+v);}
+function kpiGetGoalInput(){const s=document.getElementById('k-goal-sel');const v=s.style.display!=='none'?s.value:document.getElementById('k-goal').value;return v===''?null:+v;}
+function kpiPeriodChanged(){const c=document.getElementById('k-period').value==='custom';document.querySelectorAll('.k-custom-f').forEach(el=>el.style.display=c?'':'none');}
+function kpiTrackChanged(){const t=document.getElementById('k-track').checked;document.getElementById('k-goal-f').style.opacity=t?.45:1;}
+function kpiAddGbp(key){
+  const d=document.createElement('div');d.className='k-gbp-row';d.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;';
+  d.dataset.key=key||'';
+  d.innerHTML=`<input class="k-gbp-key" value="${esc(key||'')}" placeholder="2027-02" aria-label="Period" style="flex:0 1 100px;"><span class="k-gbp-cells" style="display:flex;gap:6px;flex-wrap:wrap;flex:1;"></span><button type="button" class="btn btn-sm" aria-label="Remove" onclick="this.parentNode.remove()"><i class="ti ti-x"></i></button>`;
+  document.getElementById('k-gbp').appendChild(d);kpiGbpCells(d);
+}
+function kpiGbpCells(row){
+  const F=window._kForm,k=F.k,key=row.querySelector('.k-gbp-key').value||row.dataset.key;
+  const split=document.getElementById('k-split').checked&&kpiFormPeople().length>1;
+  const old={};row.querySelectorAll('.k-gbp-cells input').forEach(i=>old[i.dataset.p]=i.value);
+  const cols=split?kpiFormPeople():['_team'];
+  row.querySelector('.k-gbp-cells').innerHTML=cols.map(p=>{
+    let v=old[p];if(v==null){v=p==='_team'?((k&&k.goal_by_period||{})[key]??''):(((F.people.find(x=>x.person===p)||{}).goal_by_period||{})[key]??'');}
+    return`<input type="number" step="any" data-p="${p}" value="${esc(String(v))}" placeholder="${p==='_team'?'Goal':p}" aria-label="${p==='_team'?'Goal':p+' goal'}" style="flex:1 1 80px;min-width:70px;">`;}).join('');
+}
+function kpiAddDue(d){
+  d=d||{};const row=document.createElement('div');row.className='k-due-row';row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;';
+  let type='period_end',val='';
+  if(d.on_date){type='date';val=String(d.on_date).slice(0,10);}else if(d.rule){const r=String(d.rule);type=r.split(':')[0];val=r.split(':')[1]||'';}
+  const evs=allEvents.filter(e=>e.event_date&&(e.repeat||e.event_date>=calAddDays(calDateStr(new Date()),-7))).sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date))).slice(0,120);
+  row.innerHTML=`<select class="k-due-type" aria-label="Due date type" onchange="kpiDueTypeChanged(this.parentNode)">
+      <option value="period_end">End of each period</option><option value="date">One date</option><option value="weekly">Every week on</option><option value="monthly_day">Day of the month</option>
+      <option value="monthly_last">Last weekday of the month</option><option value="quarter_end">End of each quarter</option><option value="yearly">Every year on (MM-DD)</option></select>
+    <span class="k-due-val"></span>
+    <select class="k-due-ev" aria-label="Linked calendar event" style="flex:1 1 160px;min-width:0;"><option value="">No linked event</option>${evs.map(e=>`<option value="${e.id}" ${e.id===d.event_id?'selected':''}>${esc(e.title)} · ${esc(e.event_date)}${e.repeat?' ↻':''}</option>`).join('')}</select>
+    <button type="button" class="btn btn-sm" aria-label="Remove" onclick="this.parentNode.remove()"><i class="ti ti-x"></i></button>`;
+  document.getElementById('k-dues').appendChild(row);
+  row.querySelector('.k-due-type').value=type;row.dataset.val=val;kpiDueTypeChanged(row);
+}
+function kpiDueTypeChanged(row){
+  const t=row.querySelector('.k-due-type').value,v=row.dataset.val||'',box=row.querySelector('.k-due-val');
+  if(t==='date')box.innerHTML=`<input type="date" class="k-due-v" value="${esc(/^\d{4}-/.test(v)?v:'')}" aria-label="Date">`;
+  else if(t==='weekly'||t==='monthly_last')box.innerHTML=`<select class="k-due-v" aria-label="Weekday">${[1,2,3,4,5,6,7].map(i=>`<option value="${i}" ${String(i)===v?'selected':''}>${KPI_DOW[i]}</option>`).join('')}</select>`;
+  else if(t==='monthly_day')box.innerHTML=`<input type="number" min="1" max="31" class="k-due-v" value="${esc(v||'28')}" style="width:70px;" aria-label="Day of month">`;
+  else if(t==='yearly')box.innerHTML=`<input class="k-due-v" value="${esc(v)}" placeholder="03-15" style="width:80px;" aria-label="Month and day">`;
+  else box.innerHTML='';
+  row.dataset.val='';
+}
+function kpiReadDues(){
+  return [...document.querySelectorAll('#k-dues .k-due-row')].map(r=>{const t=r.querySelector('.k-due-type').value,v=(r.querySelector('.k-due-v')||{}).value||'',ev=r.querySelector('.k-due-ev').value||null;
+    if(t==='date')return v?{on_date:v,rule:null,event_id:ev}:null;
+    if(t==='period_end'||t==='quarter_end')return{on_date:null,rule:t,event_id:ev};
+    if(t==='yearly')return /^\d{2}-\d{2}$/.test(v)?{on_date:null,rule:'yearly:'+v,event_id:ev}:null;
+    return v?{on_date:null,rule:t+':'+v,event_id:ev}:null;}).filter(Boolean);
+}
+async function saveKpi(){
+  const name=document.getElementById('k-name').value.trim();if(!name){alert('Give the KPI a name.');return;}
+  const id=document.getElementById('k-id').value||uid(),prev=gKpis.find(k=>k.id===id);
+  const people=kpiFormPeople(),split=document.getElementById('k-split').checked&&people.length>1;
+  const source=document.getElementById('k-source').value,measure=source==='auto'?(document.getElementById('k-measure').value||null):null;
+  // period overrides
+  const gbpTeam={},gbpPer={};let bad='';
+  document.querySelectorAll('#k-gbp .k-gbp-row').forEach(r=>{const key=r.querySelector('.k-gbp-key').value.trim();const ins=[...r.querySelectorAll('.k-gbp-cells input')];
+    if(!key&&ins.every(i=>i.value===''))return;
+    if(!/^\d{4}(-\d{2}|-Q[1-4]|-W\d{2}|-\d{2}-\d{2})?$/.test(key)){bad=key||'(blank)';return;}
+    ins.forEach(i=>{if(i.value==='')return;if(i.dataset.p==='_team')gbpTeam[key]=+i.value;else(gbpPer[i.dataset.p]=gbpPer[i.dataset.p]||{})[key]=+i.value;});});
+  if(bad){alert(`Check the period "${bad}". Write months like 2027-02, quarters like 2027-Q1, weeks like 2027-W05.`);return;}
+  const su={from:document.getElementById('k-su-from').value,from_month:document.getElementById('k-su-fm').value.trim(),to:document.getElementById('k-su-to').value,to_month:document.getElementById('k-su-tm').value.trim()};
+  if(su.to!==''&&!/^\d{4}-\d{2}$/.test(su.to_month)){alert('The step-up needs a target month like 2027-07.');return;}
+  const days=[...document.querySelectorAll('#k-r-days input:checked')].map(i=>i.value).concat(document.getElementById('k-r-dates').value.split(/[,\s]+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)));
+  const status=document.getElementById('k-status').value;
+  const row={id,role_id:document.getElementById('k-role').value||null,name,why:document.getElementById('k-why').value.trim()||null,
+    unit:document.getElementById('k-unit').value,better:document.getElementById('k-better').value,source,measure,auto_later:document.getElementById('k-later').value.trim()||null,
+    period:document.getElementById('k-period').value,goal:kpiGetGoalInput(),goal_text:document.getElementById('k-goaltext').value.trim()||null,
+    goal_by_period:split?{}:gbpTeam,step_up:su.to!==''?{from:su.from===''?null:+su.from,from_month:su.from_month||null,to:+su.to,to_month:su.to_month}:null,
+    track_only:document.getElementById('k-track').checked,goal_reset:document.getElementById('k-reset').checked,
+    yellow_pct:+document.getElementById('k-yellow').value||90,red_pct:+document.getElementById('k-red').value||75,
+    baseline:document.getElementById('k-baseline').value.trim()||null,split,
+    reports:{daily:document.getElementById('k-r-daily').checked,weekly:document.getElementById('k-r-weekly').checked,monthly:document.getElementById('k-r-monthly').checked,quarterly:document.getElementById('k-r-quarterly').checked,days},
+    review_date:document.getElementById('k-review').value||null,start_date:document.getElementById('k-start').value||null,end_date:document.getElementById('k-end').value||null,
+    status,archived_at:status==='Archived'?(prev&&prev.archived_at||new Date().toISOString()):null,
+    notes:document.getElementById('k-notes').value.trim()||null,todo_ids:[...document.querySelectorAll('#k-todos input:checked')].map(i=>i.value),
+    sort:prev?prev.sort:gKpis.filter(k=>k.role_id===document.getElementById('k-role').value).length+1,updated_at:new Date().toISOString()};
+  if(row.period==='custom'&&(!row.start_date||!row.end_date)){alert('A custom period needs a start and an end date.');return;}
+  if(split&&gbpTeam&&Object.keys(gbpTeam).length)row.goal_by_period=gbpTeam;
+  const btn=document.getElementById('k-save-btn');btn.disabled=true;
+  try{
+    const{error}=await sb.from('kpis').upsert([row],{onConflict:'id'});if(error)throw error;
+    const lead=document.getElementById('k-lead').value||people[0];
+    const pg={};document.querySelectorAll('#k-pgoals input').forEach(i=>pg[i.dataset.p]=i.value===''?null:+i.value);
+    const keepOld=prev?kpiPeople(prev):[];
+    const drop=keepOld.filter(p=>!people.includes(p.person)).map(p=>p.person);
+    if(drop.length){const{error:e2}=await sb.from('kpi_people').delete().eq('kpi_id',id).in('person',drop);if(e2)throw e2;}
+    if(people.length){const{error:e3}=await sb.from('kpi_people').upsert(people.map(p=>({kpi_id:id,person:p,is_lead:p===lead,goal:split?pg[p]:null,goal_by_period:split?(gbpPer[p]||{}):{}})),{onConflict:'kpi_id,person'});if(e3)throw e3;}
+    const{error:e4}=await sb.from('kpi_dates').delete().eq('kpi_id',id).eq('kind','due');if(e4)throw e4;
+    const dues=kpiReadDues();if(dues.length){const{error:e5}=await sb.from('kpi_dates').insert(dues.map(d=>({id:uid(),kpi_id:id,kind:'due',...d})));if(e5)throw e5;}
+  }catch(e){btn.disabled=false;alert('Save failed: '+(e.message||e));return;}
+  btn.disabled=false;closeModal('kpi');await loadGoals(true);renderGoals();try{if(document.getElementById('pg-calendar').style.display==='block')renderCalendar();}catch(e){}
+}
+async function archiveKpi(){
+  const id=document.getElementById('k-id').value,k=gKpis.find(x=>x.id===id);if(!k)return;
+  if(k.status==='Archived'){closeModal('kpi');return deleteKpiForever(id);}
+  if(!confirm(`Archive "${k.name}"? It leaves the Goals tab and the reports; its history is kept and you can restore it.`))return;
+  const{error}=await sb.from('kpis').update({status:'Archived',archived_at:new Date().toISOString()}).eq('id',id);
+  if(error){alert('Archive failed: '+error.message);return;}
+  closeModal('kpi');await loadGoals(true);renderGoals();
+}
+async function restoreKpi(id){const{error}=await sb.from('kpis').update({status:'Active',archived_at:null}).eq('id',id);if(error){alert(error.message);return;}await loadGoals(true);renderGoals();}
+async function deleteKpiForever(id){
+  const k=gKpis.find(x=>x.id===id);if(!k)return;
+  const t=prompt(`Delete "${k.name}" forever? This removes the KPI and all its history.\n\nType the KPI name to confirm:`);
+  if(t==null)return;if(t.trim()!==k.name.trim()){alert('The name did not match. Nothing was deleted.');return;}
+  const{error}=await sb.from('kpis').delete().eq('id',id);if(error){alert('Delete failed: '+error.message);return;}
+  await loadGoals(true);renderGoals();
+}
+
+// ── Manual entry ──
+function openKpiEntry(id){
+  const k=gKpis.find(x=>x.id===id);if(!k)return;
+  document.getElementById('ke-id').value=id;document.getElementById('ke-title').textContent=k.name;
+  let s=k.period==='custom'?(k.start_date||calDateStr(new Date())):kpiPStart(k.period,calDateStr(new Date()));const opts=[];
+  for(let i=0;i<(k.period==='custom'?1:8);i++){opts.push(`<option value="${kpiPKey(k.period,s)}|${s}">${esc(kpiPLabel(k.period,s))}${i===0?' (current)':''}</option>`);s=kpiPrevStart(k.period,s);}
+  document.getElementById('ke-period').innerHTML=opts.join('');
+  document.getElementById('ke-note').value='';
+  kpiEntryFill();openModal('kpi-entry');
+}
+async function kpiEntryFill(){
+  const k=gKpis.find(x=>x.id===document.getElementById('ke-id').value);if(!k)return;
+  const [pk]=document.getElementById('ke-period').value.split('|');
+  const{data}=await sb.from('kpi_actuals').select('*').eq('kpi_id',k.id).eq('period_key',pk);
+  const got=data||[];const who=k.split&&kpiPeople(k).length>1?kpiPeople(k).map(p=>p.person):[''];
+  const input=(p,v,st)=>{const lbl=p||'Actual';
+    if(k.unit==='yesno')return`<select data-p="${p}" aria-label="${lbl}"><option value="">Not entered</option><option value="1" ${v==1?'selected':''}>Yes</option><option value="0" ${v!=null&&v==0?'selected':''}>No</option></select>`;
+    if(k.unit==='status')return`<select data-p="${p}" aria-label="${lbl}"><option value="">Not entered</option>${[[3,'Ahead'],[2,'On target'],[1,'Behind']].map(([n,l])=>`<option value="${n}" ${v==n?'selected':''}>${l}</option>`).join('')}</select>`;
+    return`<input type="number" step="any" data-p="${p}" value="${v==null?'':esc(String(v))}" aria-label="${lbl}" placeholder="${k.unit==='money'?'$':k.unit==='percent'?'%':''}">`;};
+  document.getElementById('ke-rows').innerHTML=who.map(p=>{const a=got.find(x=>x.person===p)||{};return`<label>${p?esc(p):'Actual'}${k.unit==='percent'?' (%)':k.unit==='money'?' ($)':''}</label>${input(p,a.value,a.status_text)}`;}).join('<div style="height:8px;"></div>');
+  const n=got.find(x=>x.note);document.getElementById('ke-note').value=n?n.note:'';
+}
+async function saveKpiEntry(){
+  const k=gKpis.find(x=>x.id===document.getElementById('ke-id').value);if(!k)return;
+  const [pk,ps]=document.getElementById('ke-period').value.split('|');const note=document.getElementById('ke-note').value.trim()||null;
+  const ST={3:'Ahead',2:'On target',1:'Behind'};const rows=[],dels=[];
+  document.querySelectorAll('#ke-rows [data-p]').forEach(el=>{const p=el.dataset.p;if(el.value===''){dels.push(p);return;}
+    rows.push({kpi_id:k.id,person:p,period_key:pk,period_start:ps,value:+el.value,status_text:k.unit==='status'?ST[+el.value]:null,note,entered_by:currentUser?.email||null,entered_at:new Date().toISOString()});});
+  const btn=document.getElementById('ke-save-btn');btn.disabled=true;
+  try{if(rows.length){const{error}=await sb.from('kpi_actuals').upsert(rows,{onConflict:'kpi_id,person,period_key'});if(error)throw error;}
+    if(dels.length){const{error}=await sb.from('kpi_actuals').delete().eq('kpi_id',k.id).eq('period_key',pk).in('person',dels);if(error)throw error;}}
+  catch(e){btn.disabled=false;alert('Save failed: '+(e.message||e));return;}
+  btn.disabled=false;closeModal('kpi-entry');await loadGoals(true);renderGoals();
+}
+
+// ── History ──
+async function openKpiHistory(id){
+  const k=gKpis.find(x=>x.id===id);if(!k)return;
+  document.getElementById('kh-title').textContent='History · '+k.name;
+  document.getElementById('kh-body').innerHTML='<div style="padding:20px;text-align:center;"><span class="spinner"></span></div>';openModal('kpi-history');
+  const{data,error}=await sb.rpc('ppp_kpi_history',{p_kpi:id,p_n:12});
+  if(error){document.getElementById('kh-body').innerHTML=`<div style="color:var(--red-600);font-size:13px;">${esc(error.message)}</div>`;return;}
+  const who=k.split?kpiPeople(k).map(p=>p.person):[];
+  const cell=(r,b)=>r?`<b>${kpiFmt(r.actual,k.unit,r.status_text)}</b>${k.track_only||r.goal==null?'':' / '+kpiFmt(r.goal,k.unit)}<br>${kpiResult(k,r,b)}`:'–';
+  document.getElementById('kh-body').innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:${360+who.length*120}px;"><thead><tr><th style="text-align:left;padding:8px;">Period</th><th style="text-align:right;padding:8px;">Team</th>${who.map(p=>`<th style="text-align:right;padding:8px;">${p}</th>`).join('')}</tr></thead><tbody>
+    ${(data||[]).map(h=>{const b={additive:kpiAdditive(k),time_pct:h.end<calDateStr(new Date())?100:Math.round(100*(calDaysBetween(h.start,calDateStr(new Date()))+1)/(calDaysBetween(h.start,h.end)+1)),label:h.label};
+      return`<tr style="border-top:1px solid var(--border);"><td style="padding:8px;">${esc(h.label)}</td><td style="padding:8px;text-align:right;">${cell((h.rows||[]).find(r=>r.who==='_team'),b)}</td>${who.map(p=>`<td style="padding:8px;text-align:right;">${cell((h.rows||[]).find(r=>r.who===p),b)}</td>`).join('')}</tr>`;}).join('')}</tbody></table>
+    <div class="g-muted" style="font-size:12px;margin-top:8px;">Goals shown are the goals for each period as they are set now. Archived KPIs keep this history.</div>`;
+}
+
+// ── Roles ──
+function openKpiRole(id,archive){
+  const r=id?gRoles.find(x=>x.id===id):null;
+  document.getElementById('kr-title').textContent=r?(archive?'Archive role':'Edit role'):'New role';
+  document.getElementById('kr-id').value=r?r.id:'';document.getElementById('kr-name').value=r?r.name:'';
+  d2dKnockerBoxes('kr-owner',r?r.owner:'');
+  document.getElementById('kr-arch-btn').style.display=r?'':'none';
+  document.getElementById('kr-archive-box').style.display='none';
+  openModal('kpi-role');if(archive)startArchiveRole();
+}
+async function saveKpiRole(){
+  const name=document.getElementById('kr-name').value.trim();if(!name){alert('Give the role a name.');return;}
+  const id=document.getElementById('kr-id').value,prev=gRoles.find(r=>r.id===id);
+  const row={id:id||uid(),name,owner:d2dReadKnockers('kr-owner')||null,sort:prev?prev.sort:(Math.max(0,...gRoles.map(r=>+r.sort||0))+1),status:prev?prev.status:'Active',updated_at:new Date().toISOString()};
+  const{error}=await sb.from('kpi_roles').upsert([row],{onConflict:'id'});if(error){alert('Save failed: '+error.message);return;}
+  closeModal('kpi-role');await loadGoals(true);renderGoals();if(document.getElementById('modal-kpi-roles').classList.contains('open'))renderManageRoles();
+}
+function startArchiveRole(){
+  const id=document.getElementById('kr-id').value,r=gRoles.find(x=>x.id===id);if(!r)return;
+  const ks=gKpis.filter(k=>k.role_id===id&&k.status!=='Archived');
+  document.getElementById('kr-archive-msg').textContent=ks.length?`"${r.name}" has ${ks.length} KPI${ks.length===1?'':'s'}. What should happen to ${ks.length===1?'it':'them'}?`:`Archive "${r.name}"? It has no active KPIs.`;
+  document.getElementById('kr-move-to').innerHTML=gRoles.filter(x=>x.id!==id&&x.status!=='Archived').map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  document.getElementById('kr-archive-box').style.display='block';
+}
+async function confirmArchiveRole(){
+  const id=document.getElementById('kr-id').value;const mode=(document.querySelector('input[name="kr-arch"]:checked')||{}).value||'archive';
+  const ks=gKpis.filter(k=>k.role_id===id&&k.status!=='Archived').map(k=>k.id);const now=new Date().toISOString();
+  if(ks.length){
+    const upd=mode==='move'?{role_id:document.getElementById('kr-move-to').value||null}:{status:'Archived',archived_at:now};
+    if(mode==='move'&&!upd.role_id){alert('Pick a role to move the KPIs to.');return;}
+    const{error}=await sb.from('kpis').update(upd).in('id',ks);if(error){alert(error.message);return;}
+  }
+  const{error}=await sb.from('kpi_roles').update({status:'Archived',archived_at:now}).eq('id',id);if(error){alert(error.message);return;}
+  closeModal('kpi-role');await loadGoals(true);renderGoals();if(document.getElementById('modal-kpi-roles').classList.contains('open'))renderManageRoles();
+}
+async function restoreRole(id){
+  const r=gRoles.find(x=>x.id===id);if(!r)return;
+  const arch=gKpis.filter(k=>k.role_id===id&&k.status==='Archived');
+  const{error}=await sb.from('kpi_roles').update({status:'Active',archived_at:null}).eq('id',id);if(error){alert(error.message);return;}
+  if(arch.length&&confirm(`Also restore its ${arch.length} archived KPI${arch.length===1?'':'s'}?`))await sb.from('kpis').update({status:'Active',archived_at:null}).in('id',arch.map(k=>k.id));
+  await loadGoals(true);renderGoals();
+}
+async function deleteRoleForever(id){
+  const r=gRoles.find(x=>x.id===id);if(!r)return;const ks=gKpis.filter(k=>k.role_id===id);
+  const t=prompt(`Delete the role "${r.name}" forever?${ks.length?` Its ${ks.length} KPI${ks.length===1?'':'s'} and all their history are deleted too.`:''}\n\nType the role name to confirm:`);
+  if(t==null)return;if(t.trim()!==r.name.trim()){alert('The name did not match. Nothing was deleted.');return;}
+  if(ks.length){const{error}=await sb.from('kpis').delete().in('id',ks.map(k=>k.id));if(error){alert(error.message);return;}}
+  const{error}=await sb.from('kpi_roles').delete().eq('id',id);if(error){alert(error.message);return;}
+  await loadGoals(true);renderGoals();
+}
+function openManageRoles(){renderManageRoles();openModal('kpi-roles');}
+function renderManageRoles(){
+  const rs=gRoles.filter(r=>r.status!=='Archived').sort((a,b)=>(+a.sort||0)-(+b.sort||0));
+  document.getElementById('kr-list').innerHTML=rs.map((r,i)=>`<div class="g-arch-row"><span><b>${esc(r.name)}</b> <span class="g-muted" style="font-size:12px;">· ${esc(r.owner||'No owner')} · ${gKpis.filter(k=>k.role_id===r.id&&k.status!=='Archived').length} KPIs</span></span>
+    <span style="display:flex;gap:6px;"><button class="btn btn-sm" aria-label="Move up" ${i===0?'disabled':''} onclick="moveRole('${r.id}',-1)"><i class="ti ti-arrow-up"></i></button><button class="btn btn-sm" aria-label="Move down" ${i===rs.length-1?'disabled':''} onclick="moveRole('${r.id}',1)"><i class="ti ti-arrow-down"></i></button>
+    <button class="btn btn-sm" onclick="openKpiRole('${r.id}')">Rename</button><button class="btn btn-sm" onclick="openKpiRole('${r.id}',true)">Archive</button></span></div>`).join('')||'<div class="g-muted">No roles.</div>';
+}
+async function moveRole(id,dir){
+  const rs=gRoles.filter(r=>r.status!=='Archived').sort((a,b)=>(+a.sort||0)-(+b.sort||0));const i=rs.findIndex(r=>r.id===id),j=i+dir;if(i<0||j<0||j>=rs.length)return;
+  [rs[i],rs[j]]=[rs[j],rs[i]];
+  const ups=rs.map((r,k)=>({id:r.id,name:r.name,owner:r.owner,status:r.status,sort:k+1}));
+  const{error}=await sb.from('kpi_roles').upsert(ups,{onConflict:'id'});if(error){alert(error.message);return;}
+  await loadGoals(true);renderGoals();renderManageRoles();
+}
+
+// ── Marketing spend ──
+function openMarketingSpend(){const m=document.getElementById('ms-month');m.value=calDateStr(new Date()).slice(0,7);fillMarketingSpend();openModal('mkt-spend');}
+function fillMarketingSpend(){
+  const m=document.getElementById('ms-month').value;
+  const chans=[...new Set(MKT_CHANNELS.concat(gSpend.filter(s=>s.month===m).map(s=>s.channel)))];
+  document.getElementById('ms-rows').innerHTML=`<div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;font-size:12px;color:var(--ink-3);font-weight:600;"><span>Channel</span><span>Spent ($)</span><span>Budget ($)</span></div>`
+    +chans.map(c=>{const s=gSpend.find(x=>x.month===m&&x.channel===c)||{};return`<div class="ms-row" data-c="${esc(c)}" style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;align-items:center;margin-top:6px;"><span style="font-size:13px;">${esc(c)}</span>
+      <input type="number" step="any" class="ms-spend" value="${s.spend??''}" aria-label="${esc(c)} spend"><input type="number" step="any" class="ms-budget" value="${s.budget??''}" aria-label="${esc(c)} budget"></div>`;}).join('');
+}
+async function saveMarketingSpend(){
+  const m=document.getElementById('ms-month').value;if(!/^\d{4}-\d{2}$/.test(m)){alert('Pick a month.');return;}
+  const rows=[],dels=[];
+  document.querySelectorAll('#ms-rows .ms-row').forEach(r=>{const s=r.querySelector('.ms-spend').value,b=r.querySelector('.ms-budget').value;
+    if(s===''&&b==='')dels.push(r.dataset.c);else rows.push({month:m,channel:r.dataset.c,spend:s===''?null:+s,budget:b===''?null:+b,updated_at:new Date().toISOString()});});
+  const btn=document.getElementById('ms-save-btn');btn.disabled=true;
+  try{if(rows.length){const{error}=await sb.from('marketing_spend').upsert(rows,{onConflict:'month,channel'});if(error)throw error;}
+    if(dels.length){const{error}=await sb.from('marketing_spend').delete().eq('month',m).in('channel',dels);if(error)throw error;}}
+  catch(e){btn.disabled=false;alert('Save failed: '+(e.message||e));return;}
+  btn.disabled=false;closeModal('mkt-spend');await loadGoals(true);renderGoals();
+}
+
+// ── Calendar: KPI due and review dates ──
+function getCalKpis(ds){
+  if(!hasGoals||!gLoaded)return [];const f=getCalFilter();if(f&&f!=='kpi')return [];
+  const out=[];
+  gKpis.filter(k=>k.status==='Active').forEach(k=>{
+    gDates.filter(d=>d.kpi_id===k.id&&d.kind==='due').forEach(d=>{if(kpiDueOn(d,ds,k.period))out.push({k,kind:'due',ev:d.event_id?allEvents.find(e=>e.id===d.event_id):null});});
+    if(k.review_date&&String(k.review_date).slice(0,10)===ds)out.push({k,kind:'review'});
+    gDates.filter(d=>d.kpi_id===k.id&&d.kind==='review').forEach(d=>{if(kpiDueOn(d,ds,k.period))out.push({k,kind:'review'});});
+  });
+  return out;
+}
+function calKpiChips(list){
+  if(list.length<=2)return list.map(calKpiChip).join('');
+  return`<div class="cal-event" style="background:#efe7fb;color:#4c2a85;cursor:pointer;" onclick="event.stopPropagation();nav(document.querySelector('.nav-item[data-page=&quot;goals&quot;]'))" title="${esc(list.map(x=>(x.kind==='review'?'Review: ':'')+x.k.name).join(' · '))}"><i class="ti ti-target"></i> ${list.length} KPIs due</div>`;
+}
+function calKpiChip(x){
+  const who=kpiPeople(x.k).map(p=>p.person).join(', ');
+  const label=(x.kind==='review'?'Review: ':'')+x.k.name;
+  const act=x.kind==='due'&&x.k.source==='manual'?`openKpiEntry('${x.k.id}')`:`openKpi('${x.k.id}')`;
+  return`<div class="cal-event" style="background:#efe7fb;color:#4c2a85;cursor:pointer;" onclick="event.stopPropagation();${act}" title="${esc((x.kind==='review'?'KPI review':'KPI due')+' · '+x.k.name+(who?' · '+who:'')+(x.ev?' · with '+x.ev.title:''))}"><i class="ti ti-target"></i> ${esc(label)}</div>`;
+}
+
+// ── Connections sub-tabs: All · Pipeline · Referral partners ─────────────────
+let connSub='all';
+function switchConnSub(tab,el){
+  connSub=tab;
+  document.querySelectorAll('#conn-subtabs .modal-tab').forEach(t=>t.classList.toggle('active',t===el||t.dataset.t===tab));
+  ['all','pipeline','referrals'].forEach(t=>{const d=document.getElementById('conn-sub-'+t);if(d)d.style.display=t===tab?'block':'none';});
+  if(tab==='all')renderConnections();if(tab==='pipeline')renderConnPipeline();if(tab==='referrals')renderReferrals();
+}
+const CONN_STAGES=['New','Contacted','Talking','Partner'];
+function connStageDate(c){let h=[];try{h=Array.isArray(c.pipeline_history)?c.pipeline_history:JSON.parse(c.pipeline_history||'[]');}catch(e){h=[];}
+  const last=[...h].reverse().find(x=>x.status===(c.pipeline_status||'New'));return last&&last.at?String(last.at).slice(0,10):'';}
+function renderConnPipeline(){
+  const box=document.getElementById('conn-pipe-board');if(!box)return;
+  if(!has1b1){box.innerHTML='<div class="card" style="font-size:13px;">The pipeline needs the Phase 1b-1 SQL (phase1b1_setup.sql).</div>';return;}
+  const fo=document.getElementById('conn-pipe-owner').value,ft=document.getElementById('conn-pipe-type').value;
+  const list=allConnections.filter(c=>ownerMatch(c.owner,fo)&&(!ft||(ft==='agent'?/realtor|agent/i.test(c.contact_type||''):c.contact_type===ft)));
+  box.innerHTML=CONN_STAGES.map(s=>{const cs=list.filter(c=>(c.pipeline_status||'New')===s).sort((a,b)=>connStageDate(b).localeCompare(connStageDate(a)));
+    return`<div class="conn-col"><div class="conn-col-head">${s} <span class="g-muted">${cs.length}</span></div>${cs.map(c=>`<div class="conn-card" onclick="viewConnection('${c.id}')">
+      <div style="font-weight:600;font-size:13px;">${esc(dispName(c))}</div><div class="g-muted" style="font-size:12px;">${esc([c.company,c.contact_type].filter(Boolean).join(' · '))}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;font-size:12px;"><span>${esc(ownerLabel(c.owner))}${connStageDate(c)?' · '+esc(fmtShortDate(connStageDate(c)).replace(/, \d{4}$/,'')):''}</span>
+      <select aria-label="Move to stage" onclick="event.stopPropagation()" onchange="setConnStage('${c.id}',this.value)" style="font-size:12px;padding:2px 4px;">${CONN_STAGES.map(x=>`<option ${x===s?'selected':''}>${x}</option>`).join('')}</select></div></div>`).join('')||'<div class="g-muted" style="font-size:12px;padding:8px;">None</div>'}</div>`;}).join('');
+}
+async function setConnStage(id,stage){
+  const c=allConnections.find(x=>x.id===id);if(!c||(c.pipeline_status||'New')===stage)return;
+  let h=[];try{h=Array.isArray(c.pipeline_history)?c.pipeline_history:JSON.parse(c.pipeline_history||'[]');}catch(e){h=[];}
+  h=h.concat([{status:stage,at:new Date().toISOString(),by:c.owner||null}]);
+  const{data,error}=await sb.from('connections').update({pipeline_status:stage,pipeline_history:h,updated_at:new Date().toISOString()}).eq('id',id).select();
+  if(error){alert('Could not move it: '+error.message);return;}
+  const k=allConnections.findIndex(x=>x.id===id);if(k>-1&&data&&data[0])allConnections[k]=data[0];renderConnPipeline();
+}
+// Jobs that used to count for a partner only because the partner's name was in the lead source text
+function referralCreditGaps(){
+  const partners=allConnections.filter(c=>c.is_referral_partner);const out=[];
+  allLeads.forEach(l=>{
+    if(l.referrer_id||l.status==='Lost')return;const src=String(l.source||'').toLowerCase();
+    const p=partners.find(c=>{const nm=`${c.first_name||''} ${c.last_name||''}`.trim().toLowerCase();return nm&&src.includes(nm);});
+    if(p)out.push({l,p});else if(l.source==='Referral')out.push({l,p:null});
+  });
+  return out.sort((a,b)=>(b.p?1:0)-(a.p?1:0));
+}
+function renderReferralGaps(){
+  const box=document.getElementById('ref-gaps');if(!box)return;const gaps=referralCreditGaps();
+  if(!gaps.length){box.innerHTML='';return;}
+  box.innerHTML=`<div class="card" style="background:var(--amber-light);margin-bottom:16px;">
+    <div style="font-weight:600;font-size:14px;">${gaps.length} job${gaps.length===1?'':'s'} not credited to a referral partner</div>
+    <div style="font-size:12px;color:var(--ink-2);margin:4px 0 10px;">Referred jobs now count only through the lead's "Referred by". The ones below were counted before by a name match in the source text, or are Referral leads with no referrer picked. Link each one so bonuses and tiers stay right.</div>
+    ${gaps.slice(0,window._refGapsAll?999:15).map(({l,p})=>`<div class="g-arch-row"><span><a style="color:var(--teal-600);cursor:pointer;font-weight:500;" onclick="viewLead('${l.id}')">${esc(dispName(l))}</a> <span class="g-muted" style="font-size:12px;">· ${esc(l.status||'')} · source "${esc(l.source||'')}"</span></span>
+      <span>${p?`<button class="btn btn-sm btn-primary" onclick="linkReferral('${l.id}','${p.id}')">Credit ${esc(dispName(p))}</button>`:`<button class="btn btn-sm" onclick="viewLead('${l.id}')">Pick the referrer</button>`}</span></div>`).join('')}
+    ${gaps.length>15&&!window._refGapsAll?`<div style="margin-top:8px;"><a class="g-link" style="font-size:13px;" onclick="window._refGapsAll=true;renderReferralGaps()">Show all ${gaps.length}</a></div>`:''}
+    ${gaps.some(g=>g.p)?`<div style="margin-top:10px;"><button class="btn btn-sm" onclick="linkAllReferrals()"><i class="ti ti-link"></i> Credit all ${gaps.filter(g=>g.p).length} name matches</button></div>`:''}</div>`;
+}
+async function linkReferral(leadId,partnerId){
+  const{error}=await sb.from('leads').update({referrer_id:partnerId,updated_at:new Date().toISOString()}).eq('id',leadId);
+  if(error){alert('Could not link it: '+error.message);return;}
+  const l=allLeads.find(x=>x.id===leadId);if(l)l.referrer_id=partnerId;renderReferrals();
+}
+async function linkAllReferrals(){
+  const gaps=referralCreditGaps().filter(g=>g.p);if(!gaps.length)return;
+  if(!confirm(`Credit ${gaps.length} job${gaps.length===1?'':'s'} to the partner named in each lead's source?`))return;
+  for(const g of gaps){const{error}=await sb.from('leads').update({referrer_id:g.p.id}).eq('id',g.l.id);if(error){alert('Stopped: '+error.message);break;}g.l.referrer_id=g.p.id;}
+  renderReferrals();
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -3940,6 +4798,7 @@ function renderCalendar(){
       visits.forEach(x=>{html+=calVisitChip(x);});
       sess.forEach(x=>{html+=calD2DChip(x);});
       getCalQuotes().filter(l=>l.quote_date===dateStr).forEach(l=>{html+=calQuoteChip(l,true);});
+      html+=calKpiChips(getCalKpis(dateStr));
       evts.forEach(e=>{
         const time=e.start_time?e.start_time.slice(0,5)+' ':'';
         const color=getEventColor(e.event_type);
@@ -3983,6 +4842,7 @@ function renderCalendar(){
       getCalD2DSessions().filter(x=>x.session_date===ds).forEach(x=>{cell+=calD2DChip(x);});
       getCalEvents().filter(e=>calEventOn(e,ds)&&(!e.start_time||(e.end_date&&e.end_date>e.event_date&&!e.repeat))).forEach(e=>{cell+=`<div class="cal-event" style="background:${getEventColor(e.event_type)};" onclick="event.stopPropagation();showEventDetail('${e.id}')">${esc(e.title)}${calEventDayLabel(e,ds)}${e.repeat?' ↻':''}</div>`;});
       getCalQuotes().filter(l=>l.quote_date===ds&&!l.quote_time).forEach(l=>{cell+=calQuoteChip(l,false);});
+      cell+=calKpiChips(getCalKpis(ds));
       html+=`<div class="cal-allday clickable cal-week-cell" style="height:auto;" onclick="calDayClick(event,'${ds}')">${cell}</div>`;
     }
     // Hours 7am-7pm
@@ -4077,6 +4937,7 @@ async function saveLead(){
   const addr=document.getElementById('f-addr').value.trim();
   const svc=getSelectedServices();
   if(!first||!addr||!svc){alert('Required: First name, Address, and at least one Service');return;}
+  if(document.getElementById('f-src').value==='Referral'&&!document.getElementById('f-referrer-id').value){alert('Pick who referred this lead under "Referred by". Referral jobs only count for a partner through that field.\n\nIf the referrer is not in Connections yet, add them there first, or change the lead source.');return;}
   const btn=document.getElementById('save-btn');btn.disabled=true;btn.textContent='Saving...';
   const id=document.getElementById('edit-id').value||uid();
   const existingLead=document.getElementById('edit-id').value?allLeads.find(l=>l.id===id):null;
@@ -5231,11 +6092,8 @@ function viewConnection(id){
   document.getElementById('conn-del-btn').onclick=()=>deleteConnection(c.id);
   openModal('view-conn');
 }
-// Jobs a connection referred: linked by "Referred by", or their name in the lead's source
-function connReferredLeads(c){
-  const nm=`${dispName(c)}`.trim().toLowerCase();
-  return allLeads.filter(l=>l.referrer_id===c.id||(nm&&l.source&&l.source.toLowerCase().includes(nm)));
-}
+// Jobs a connection referred: only leads whose "Referred by" is this connection (Phase 1b-3)
+function connReferredLeads(c){return allLeads.filter(l=>l.referrer_id===c.id);}
 function openConnReferrals(id){
   const c=allConnections.find(x=>x.id===id);if(!c)return;
   const order={Booked:0,Quoted:1,Lead:2,Completed:3,Lost:4};
@@ -5746,20 +6604,21 @@ function draftLeadFromQuote(name,phone,addr,acct,ref){
 function getReferralTier(jobs){if(jobs>=20)return{label:'🏆 Elite Partner',elite:true};if(jobs>=10)return{label:'⭐ Tier 3 (10 jobs)',elite:false};if(jobs>=5)return{label:'🥈 Tier 2 (5 jobs)',elite:false};if(jobs>=1)return{label:'🥉 Tier 1 (1 job)',elite:false};return{label:'Not started',elite:false};}
 function getBonusEarned(jobs){if(jobs>=20)return 1950;if(jobs>=10)return 700;if(jobs>=5)return 200;if(jobs>=1)return 50;return 0;}
 function renderReferrals(){
+  try{renderReferralGaps();}catch(e){}
   const partners=allConnections.filter(c=>c.is_referral_partner);
-  const totalOwed=partners.reduce((s,c)=>{const jobs=allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length;return s+Math.max(0,getBonusEarned(jobs)-(+c.bonuses_paid||0));},0);
+  const totalOwed=partners.reduce((s,c)=>{const jobs=connReferredLeads(c).length;return s+Math.max(0,getBonusEarned(jobs)-(+c.bonuses_paid||0));},0);
   const totalPaid=partners.reduce((s,c)=>s+(+c.bonuses_paid||0),0);
-  const eliteCount=partners.filter(c=>allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length>=20).length;
+  const eliteCount=partners.filter(c=>connReferredLeads(c).length>=20).length;
   document.getElementById('referral-metrics').innerHTML=`
     <div class="metric teal"><div class="metric-label">Referral partners</div><div class="metric-value">${partners.length}</div><div class="metric-sub">Enrolled</div></div>
     <div class="metric amber"><div class="metric-label">Bonuses owed</div><div class="metric-value">${$m(totalOwed)}</div><div class="metric-sub">Not yet paid</div></div>
     <div class="metric green"><div class="metric-label">Bonuses paid</div><div class="metric-value">${$m(totalPaid)}</div><div class="metric-sub">Total paid out</div></div>
     <div class="metric blue"><div class="metric-label">Elite partners</div><div class="metric-value">${eliteCount}</div><div class="metric-sub">20+ jobs</div></div>
   `;
-  const referrerData=partners.map(c=>{const jobs=allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length;return{name:`${c.first_name} ${c.last_name}`,jobs};}).sort((a,b)=>b.jobs-a.jobs).slice(0,6);
+  const referrerData=partners.map(c=>{const jobs=connReferredLeads(c).length;return{name:`${c.first_name} ${c.last_name}`,jobs};}).sort((a,b)=>b.jobs-a.jobs).slice(0,6);
   const maxJobs=referrerData.length?Math.max(...referrerData.map(r=>r.jobs),1):1;
   document.getElementById('top-referrers').innerHTML=referrerData.length?referrerData.map(r=>`<div class="bar-row"><div class="bar-lbl">${r.name.length>16?r.name.slice(0,14)+'…':r.name}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(8,Math.round((r.jobs/maxJobs)*100))}%">${r.jobs} job${r.jobs!==1?'s':''}</div></div></div>`).join(''):'<div class="empty">No referrals yet</div>';
-  document.getElementById('referrals-body').innerHTML=partners.length?partners.map(c=>{const jobs=allLeads.filter(l=>l.referrer_id===c.id||(l.source&&l.source.toLowerCase().includes((c.first_name+' '+c.last_name).toLowerCase()))).length;const tier=getReferralTier(jobs);const earned=getBonusEarned(jobs);const paid=+c.bonuses_paid||0;const owed=Math.max(0,earned-paid);const next=jobs<1?`${1-jobs} to Tier 1`:jobs<5?`${5-jobs} to Tier 2`:jobs<10?`${10-jobs} to Tier 3`:jobs<20?`${20-jobs} to Elite`:'Elite ✅';return`<tr><td style="font-weight:500;">${dispName(c)}<div class="td-muted">${c.company||''}</div></td><td><span class="badge badge-lead">${c.contact_type}</span></td><td style="font-weight:500;color:var(--teal-500);">${jobs}<div class="td-muted">${next}</div></td><td>${tier.label}</td><td style="font-weight:500;">${$m(earned)}</td><td>${$m(paid)}</td><td style="font-weight:600;color:${owed>0?'var(--amber-600)':'var(--green-600)'};">${owed>0?$m(owed):'Paid ✅'}</td><td>${tier.elite?'<span class="badge badge-completed">Elite</span>':jobs>0?'<span class="badge badge-booked">Active</span>':'<span class="badge badge-lead">Pending</span>'}</td><td><button class="btn btn-sm" onclick="viewConnection('${c.id}')"><i class="ti ti-eye"></i></button></td></tr>`;}).join(''):'<tr><td colspan="9" style="text-align:center;color:var(--ink-3);padding:30px;">No referral partners yet.</td></tr>';
+  document.getElementById('referrals-body').innerHTML=partners.length?partners.map(c=>{const jobs=connReferredLeads(c).length;const tier=getReferralTier(jobs);const earned=getBonusEarned(jobs);const paid=+c.bonuses_paid||0;const owed=Math.max(0,earned-paid);const next=jobs<1?`${1-jobs} to Tier 1`:jobs<5?`${5-jobs} to Tier 2`:jobs<10?`${10-jobs} to Tier 3`:jobs<20?`${20-jobs} to Elite`:'Elite ✅';return`<tr><td style="font-weight:500;">${dispName(c)}<div class="td-muted">${c.company||''}</div></td><td><span class="badge badge-lead">${c.contact_type}</span></td><td style="font-weight:500;color:var(--teal-500);">${jobs}<div class="td-muted">${next}</div></td><td>${tier.label}</td><td style="font-weight:500;">${$m(earned)}</td><td>${$m(paid)}</td><td style="font-weight:600;color:${owed>0?'var(--amber-600)':'var(--green-600)'};">${owed>0?$m(owed):'Paid ✅'}</td><td>${tier.elite?'<span class="badge badge-completed">Elite</span>':jobs>0?'<span class="badge badge-booked">Active</span>':'<span class="badge badge-lead">Pending</span>'}</td><td><button class="btn btn-sm" onclick="viewConnection('${c.id}')"><i class="ti ti-eye"></i></button></td></tr>`;}).join(''):'<tr><td colspan="9" style="text-align:center;color:var(--ink-3);padding:30px;">No referral partners yet.</td></tr>';
 }
 
 // ── Analytics ──────────────────────────────────────────────────────────────
@@ -6828,8 +7687,8 @@ function nav(el){
   if(page==='calendar')renderCalendar();
   if(page==='comms')renderComms();
   if(page==='outreach')renderOutreach();
-  if(page==='connections')renderConnections();
-  if(page==='referrals')renderReferrals();
+  if(page==='connections')switchConnSub(connSub);
+  if(page==='goals')initGoals();
   if(page==='analytics')renderAnalytics();
   if(page==='map'){renderMap();}  if(page==='d2d'){renderD2D();}  if(page==='accounts'){if(allAccounts.length===0){loadAccounts().then(()=>renderAccounts());}else{renderAccounts();}}
   if(page==='quotes'){initQuotePage();}
