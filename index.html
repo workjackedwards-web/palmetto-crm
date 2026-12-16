@@ -2398,7 +2398,7 @@ tbody tr:hover td{background:#faf9f6;}
 
 <!-- GOALS: HISTORY -->
 <div class="overlay" id="modal-kpi-history">
-  <div class="modal" style="width:620px;">
+  <div class="modal" style="width:780px;">
     <div class="modal-head"><h2 id="kh-title">History</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('kpi-history')"><i class="ti ti-x"></i></button></div>
     <div id="kh-body" style="overflow-x:auto;"></div>
   </div>
@@ -3958,7 +3958,7 @@ function kpiRowHtml(k,fP){
     <span data-l="Progress">${pending?'<span class="g-muted" style="font-size:12px;">Waiting on a later phase</span>':(!k.track_only&&team.goal!=null&&team.actual!=null&&!['yesno','status'].includes(k.unit)&&k.better!=='lower'?kpiBar(+team.actual,+team.goal,lvl):'')+kpiResult(k,team,b)}</span>
     <span data-l="In reports" class="g-hide-phone" style="font-size:12px;">${kpiReportsLabel(k)}</span>
     <span data-l="Due · review" class="g-hide-phone" style="font-size:12px;">${kpiDueLabel(k)}</span>
-    <span class="g-actions">${enterBtn}<a class="g-link" onclick="openKpi('${k.id}')">Edit</a><a class="g-link" onclick="openKpiHistory('${k.id}')">History</a></span></div>`;
+    <span class="g-actions">${enterBtn}<a class="g-link" onclick="openKpi('${k.id}')">Edit</a><a class="g-link" onclick="window._khMode='12';openKpiHistory('${k.id}')">History</a></span></div>`;
   if(k.split&&!pending){
     (b.rows||[]).filter(x=>x.who!=='_team').sort((a,c)=>(a.who==='General')-(c.who==='General')).forEach(x=>{
       if(fP&&x.who!==fP&&x.who!=='General')return;
@@ -4211,18 +4211,59 @@ async function saveKpiEntry(){
 }
 
 // ── History ──
-async function openKpiHistory(id){
+async function openKpiHistory(id,mode){
   const k=gKpis.find(x=>x.id===id);if(!k)return;
+  window._khId=id;mode=mode||window._khMode||'12';window._khMode=mode;
   document.getElementById('kh-title').textContent='History · '+k.name;
-  document.getElementById('kh-body').innerHTML='<div style="padding:20px;text-align:center;"><span class="spinner"></span></div>';openModal('kpi-history');
-  const{data,error}=await sb.rpc('ppp_kpi_history',{p_kpi:id,p_n:12});
-  if(error){document.getElementById('kh-body').innerHTML=`<div style="color:var(--red-600);font-size:13px;">${esc(error.message)}</div>`;return;}
-  const who=k.split?kpiPeople(k).map(p=>p.person):[];
-  const cell=(r,b)=>r?`<b>${kpiFmt(r.actual,k.unit,r.status_text)}</b>${k.track_only||r.goal==null?'':' / '+kpiFmt(r.goal,k.unit)}<br>${kpiResult(k,r,b)}`:'–';
-  document.getElementById('kh-body').innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:${360+who.length*120}px;"><thead><tr><th style="text-align:left;padding:8px;">Period</th><th style="text-align:right;padding:8px;">Team</th>${who.map(p=>`<th style="text-align:right;padding:8px;">${p}</th>`).join('')}</tr></thead><tbody>
-    ${(data||[]).map(h=>{const b={additive:kpiAdditive(k),time_pct:h.end<calDateStr(new Date())?100:Math.round(100*(calDaysBetween(h.start,calDateStr(new Date()))+1)/(calDaysBetween(h.start,h.end)+1)),label:h.label};
-      return`<tr style="border-top:1px solid var(--border);"><td style="padding:8px;">${esc(h.label)}</td><td style="padding:8px;text-align:right;">${cell((h.rows||[]).find(r=>r.who==='_team'),b)}</td>${who.map(p=>`<td style="padding:8px;text-align:right;">${cell((h.rows||[]).find(r=>r.who===p),b)}</td>`).join('')}</tr>`;}).join('')}</tbody></table>
-    <div class="g-muted" style="font-size:12px;margin-top:8px;">Goals shown are the goals for each period as they are set now. Archived KPIs keep this history.</div>`;
+  const body=document.getElementById('kh-body');
+  body.innerHTML='<div style="padding:20px;text-align:center;"><span class="spinner"></span></div>';
+  if(!document.getElementById('modal-kpi-history').classList.contains('open'))openModal('kpi-history');
+  const{data,error}=await sb.rpc('ppp_kpi_history',{p_kpi:id,p_n:mode==='all'?0:12});
+  if(error){body.innerHTML=`<div style="color:var(--red-600);font-size:13px;">${esc(error.message)}</div>`;return;}
+  const hist=data||[],today=calDateStr(new Date()),who=k.split?kpiPeople(k).map(p=>p.person):[];
+  const add=kpiAdditive(k),auto=k.source==='auto'&&!!k.measure;
+  const team=h=>(h.rows||[]).find(r=>r.who==='_team')||{};
+  const hit=r=>{if(r.goal==null||r.actual==null)return null;const a=+r.actual,g=+r.goal;
+    if(k.unit==='yesno')return a>=1;if(k.unit==='status')return a>=2;return k.better==='lower'?a<=g:a>=g;};
+  const cell=(r,b)=>{if(!r)return'–';const base=`<b>${kpiFmt(r.actual,k.unit,r.status_text)}</b>${k.track_only||r.goal==null?'':' / '+kpiFmt(r.goal,k.unit)}`;
+    if(k.track_only||r.goal==null||r.actual==null)return base;
+    const lvl=kpiLevel(r.actual,r.goal,k,b.additive,b.time_pct),h=hit(r),running=b.time_pct<100;
+    const word=running?(lvl==='green'?'On pace':lvl==='yellow'?'Watch':'Behind'):(h?'Hit':lvl==='yellow'?'Close':'Missed');
+    const pc=!['yesno','status'].includes(k.unit)&&k.better!=='lower'&&+r.goal>0?` · ${Math.round(100*r.actual/r.goal)}%`:'';
+    return base+`<br><span style="font-size:12px;font-weight:600;color:${lvl?KPI_LVL_COL[lvl][1]:'var(--ink-3)'};">${word}${pc}</span>`;};
+  // summary over closed periods with data
+  const closed=hist.filter(h=>h.end<today&&team(h).actual!=null);
+  let summary='';
+  if(closed.length){
+    const vals=closed.map(h=>+team(h).actual);
+    const bestIdx=vals.indexOf(k.better==='lower'?Math.min(...vals):Math.max(...vals));
+    let streak=0,run=0;[...closed].reverse().forEach(h=>{const x=hit(team(h));run=x?run+1:0;streak=Math.max(streak,run);});
+    const hits=closed.filter(h=>hit(team(h))).length,withGoal=closed.filter(h=>team(h).goal!=null).length;
+    const tile=(l,v)=>`<div style="background:var(--bg,#f5f4f0);border-radius:8px;padding:8px 10px;min-width:0;"><div class="g-muted" style="font-size:11px;">${l}</div><div style="font-weight:700;font-size:15px;">${v}</div></div>`;
+    summary=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px;">
+      ${['yesno','status'].includes(k.unit)?'':tile(k.better==='lower'?'Best (lowest)':'Best period',`${kpiFmt(vals[bestIdx],k.unit)} <span class="g-muted" style="font-size:12px;font-weight:400;">${esc(closed[bestIdx].label)}${closed[bestIdx].year?' '+closed[bestIdx].year:''}</span>`)}
+      ${withGoal?tile('Goals hit',`${hits} of ${withGoal}`)+tile('Longest hit streak',`${streak} period${streak===1?'':'s'}`):''}
+      ${['yesno','status'].includes(k.unit)?'':tile('Average per period',kpiFmt(vals.reduce((a,b)=>a+b,0)/vals.length,k.unit))}
+      ${add&&!['yesno','status','percent'].includes(k.unit)?tile(mode==='all'?'All-time total':'Total shown',kpiFmt(vals.reduce((a,b)=>a+b,0),k.unit)):''}
+    </div>`;
+  }
+  const btn=(m,l)=>`<button class="btn btn-sm${mode===m?' btn-primary':''}" onclick="openKpiHistory('${id}','${m}')">${l}</button>`;
+  body.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">${btn('12','Last 12')}${btn('all','All time')}
+      <span class="g-muted" style="font-size:12px;">${auto?'Closed periods are frozen the morning after they end.':'Manual numbers are kept exactly as entered.'}</span></div>${summary}
+    <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:${380+who.length*120}px;"><thead><tr><th style="text-align:left;padding:8px;">Period</th><th style="text-align:right;padding:8px;">Team</th>${who.map(p=>`<th style="text-align:right;padding:8px;">${p}</th>`).join('')}${auto?'<th></th>':''}</tr></thead><tbody>
+    ${hist.map(h=>{const running=h.end>=today;const b={additive:add,time_pct:running?Math.round(100*(calDaysBetween(h.start,today)+1)/(calDaysBetween(h.start,h.end)+1)):100,label:h.label};
+      const status=running?'<span class="g-muted" style="font-size:11px;">so far</span>':h.frozen?`<span style="font-size:11px;color:var(--teal-700);" title="Frozen ${esc(fmtShortDate(h.frozen_at))}${h.refrozen_at?' · re-frozen '+esc(fmtShortDate(h.refrozen_at))+' by '+esc(h.refrozen_by||''):''}"><i class="ti ti-lock"></i> frozen${h.refrozen_at?' · re-frozen '+esc(fmtShortDate(h.refrozen_at).replace(/, \d{4}$/,'')):''}</span>`:(auto?'<span class="g-muted" style="font-size:11px;">not frozen yet</span>':'');
+      return`<tr style="border-top:1px solid var(--border);"><td style="padding:8px;white-space:nowrap;">${esc(h.label)}${h.year&&k.period!=='year'?' '+h.year:''}<br>${status}</td><td style="padding:8px;text-align:right;">${cell(team(h),b)}</td>${who.map(p=>`<td style="padding:8px;text-align:right;">${cell((h.rows||[]).find(r=>r.who===p),b)}</td>`).join('')}
+        ${auto?`<td style="padding:8px;text-align:right;">${h.frozen&&!running?`<button class="btn btn-sm" onclick="refreezeKpi('${id}','${esc(h.pkey)}','${esc(h.label)}')">Re-freeze</button>`:''}</td>`:''}</tr>`;}).join('')}</tbody></table>
+    <div class="g-muted" style="font-size:12px;margin-top:8px;">${auto?'Frozen periods keep the number and goal they closed with, even if old jobs, leads or goals are edited later. Use Re-freeze only to fix a past period on purpose (for example a job entered late); each re-freeze is logged.':'Goals shown are the goals for each period as they are set now.'}${mode==='all'?' All time goes back to the first day the CRM has data.':''}</div>`;
+}
+async function refreezeKpi(id,pkey,label){
+  const note=prompt(`Re-freeze ${label}?\n\nThis recalculates that period from today's data and replaces the frozen numbers. The change is logged.\n\nWhy? (optional, e.g. "job entered late")`,'');
+  if(note===null)return;
+  const{data,error}=await sb.rpc('ppp_kpi_refreeze',{p_kpi:id,p_period_key:pkey,p_note:note||null});
+  if(error){alert('Re-freeze failed: '+error.message);return;}
+  outToast(data?`${label} re-frozen: ${data} number${data===1?'':'s'} changed.`:`${label} re-frozen: nothing had changed.`);
+  openKpiHistory(id);loadGoals(true).then(()=>{try{renderGoals();}catch(e){}});
 }
 
 // ── Roles ──
