@@ -626,7 +626,9 @@ tbody tr:hover td{background:#faf9f6;}
         <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
           <input type="text" id="cust-search" placeholder="Search name, address, phone..." oninput="renderCustomers()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);min-width:220px;">
           <select id="cust-tag" onchange="renderCustomers()" style="padding:7px 10px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);"><option value="">All customers</option><option>New</option><option>Repeat</option><option>Recurring</option><option>Lapsed</option></select>
+          <label class="p21-only" style="font-size:13px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cust-prospects" onchange="renderCustomers()"> Show prospects (no completed job yet)</label>
         </div>
+        <div id="cust-p21-banner" class="p21-only"></div>
         <div class="table-wrap">
           <table><thead><tr><th>Customer</th><th>Address</th><th>Phone</th><th>Email</th><th>Jobs</th><th>Total Revenue</th><th>Last Job</th><th></th></tr></thead>
           <tbody id="customers-body"><tr class="loading-row"><td colspan="8"><span class="spinner"></span></td></tr></tbody></table>
@@ -1462,6 +1464,12 @@ tbody tr:hover td{background:#faf9f6;}
         <select id="f-account-id" onchange="leadAccountChanged()"><option value="">None</option></select>
         <div style="font-size:11px;color:var(--ink-3);margin-top:4px;">Use this when the job is for a paying business or property group. Leave it as None for regular residential and referral jobs.</div>
       </div>
+      <div class="field span2 p21-only" id="f-customer-field"><label>Customer</label>
+        <input type="hidden" id="f-customer-id"><input type="hidden" id="f-customer-orig">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><div id="f-customer-label" style="font-size:13px;flex:1 1 200px;min-width:0;"></div>
+        <button type="button" class="btn btn-sm" onclick="openCustPicker('lead')"><i class="ti ti-user-search"></i> Change</button></div>
+        <div style="font-size:11px;color:var(--ink-3);margin-top:4px;">Which customer this job belongs to. Left on Automatic, a new job joins the customer with the same phone or email, or starts a new customer.</div>
+      </div>
       <div class="field span2 p1b1-only"><label>Lead owner</label><div class="d2d-checks" id="f-owner-boxes"></div><div style="font-size:11px;color:var(--ink-3);">Who gets credit for this lead. None or all three = General.</div></div>
       <div class="field"><label>Status</label><select id="f-stat" onchange="toggleStatusSections()"><option>Lead</option><option>Quoted</option><option>Booked</option><option>Completed</option><option>Lost</option></select></div>
       <div class="field"><label>Quote ($)</label><input id="f-quote" type="number" step="0.01" placeholder="0.00"></div>
@@ -1983,6 +1991,7 @@ tbody tr:hover td{background:#faf9f6;}
     <div id="cust-tab-comms" style="display:none;"></div>
     <div class="modal-foot">
       <button class="btn btn-sm" id="cust-edit-btn"><i class="ti ti-edit"></i> Edit info</button>
+      <button class="btn btn-sm" id="cust-merge-btn" style="display:none;"><i class="ti ti-arrows-join"></i> Merge with…</button>
       <button class="btn btn-primary" id="cust-add-job-btn"><i class="ti ti-plus"></i> Add new job</button>
       <button class="btn" onclick="closeModal('view-customer')">Close</button>
     </div>
@@ -2006,6 +2015,26 @@ tbody tr:hover td{background:#faf9f6;}
       <button class="btn" onclick="closeModal('edit-customer')">Cancel</button>
       <button class="btn btn-primary" onclick="saveCustomerEdit()"><i class="ti ti-check"></i> Save changes</button>
     </div>
+  </div>
+</div>
+
+<!-- PHASE 2-1: CUSTOMER PICKER -->
+<div class="overlay" id="modal-cust-picker">
+  <div class="modal">
+    <div class="modal-head"><h2 id="cp-title">Pick a customer</h2><button class="btn btn-sm" onclick="closeModal('cust-picker')"><i class="ti ti-x"></i></button></div>
+    <p id="cp-help" style="font-size:13px;color:var(--ink-3);margin-bottom:12px;"></p>
+    <input type="text" id="cp-search" placeholder="Search name, phone, email or address..." oninput="renderCustPicker()" style="padding:9px 11px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);width:100%;margin-bottom:10px;">
+    <div id="cp-results" style="max-height:min(340px,calc(var(--vvh,100vh) - 260px));overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-sm);"></div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('cust-picker')">Cancel</button></div>
+  </div>
+</div>
+<!-- PHASE 2-1: POSSIBLE DUPLICATE CUSTOMERS -->
+<div class="overlay" id="modal-cust-review">
+  <div class="modal" style="width:820px;">
+    <div class="modal-head"><h2>Possible duplicate customers</h2><button class="btn btn-sm" onclick="closeModal('cust-review')"><i class="ti ti-x"></i></button></div>
+    <p style="font-size:13px;color:var(--ink-3);margin-bottom:12px;">These were not merged automatically. Merge the ones that are the same customer; mark the rest as different and they won't be shown again. Merging keeps every job.</p>
+    <div id="cr-body"></div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('cust-review')">Close</button></div>
   </div>
 </div>
 
@@ -2635,6 +2664,7 @@ async function handleAuthSession(event,session){
     await loadOutreach();
     await loadD2D();
     await detect1b1();
+    await loadCustomers();
     await loadIncidents();
     await detectGoals();
     await loadGoals(false);
@@ -3009,7 +3039,7 @@ async function loadResearch(){
 async function upsertRecurring(rec){const{data,error}=await sb.from('recurring_contracts').upsert([rec],{onConflict:'id'}).select();if(error)throw error;return data[0];}
 async function upsertVisit(v){const{data,error}=await sb.from('recurring_visits').upsert([v],{onConflict:'id'}).select();if(error)throw error;return data[0];}
 async function upsertEvent(ev){const{data,error}=await sb.from('events').upsert([ev],{onConflict:'id'}).select();if(error)throw error;return data[0];}
-async function upsertLead(lead){const{data,error}=await sb.from('leads').upsert([lead],{onConflict:'id'}).select();if(error)throw error;return data[0];}
+async function upsertLead(lead){const{data,error}=await sb.from('leads').upsert([lead],{onConflict:'id'}).select();if(error)throw error;const r=data[0];if(hasCustomers&&r&&r.customer_id&&!custById(r.customer_id))await loadCustomers();return r;}
 async function upsertConnection(conn){const{data,error}=await sb.from('connections').upsert([conn],{onConflict:'id'}).select();if(error)throw error;return data[0];}
 async function upsertComm(comm){const{data,error}=await sb.from('communications').upsert([comm],{onConflict:'id'}).select();if(error)throw error;return data[0];}
 
@@ -3533,6 +3563,7 @@ function openFromHash(){
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   const gone=what=>outToast(`That ${what} no longer exists, or was merged.`);
   const go=page=>{const it=document.querySelector(`.nav-item[data-page="${page}"]`);if(it)nav(it);};
+  if(kind==='customer'){const ps=getCustomerProfiles({prospects:true});const c=ps.find(p=>p.key===id)||ps.find(p=>(p.allJobs||p.jobs).some(j=>j.id===id));if(!c)return gone('customer');go('customers');viewCustomer(c.key);return;}
   if(kind==='lead'){if(!allLeads.some(l=>l.id===id))return gone('lead');const l=allLeads.find(x=>x.id===id);go(l.status==='Completed'?'jobs':'leads');viewLead(id);return;}
   if(kind==='door'){const e=allD2DEntries.find(x=>x.id===id);if(!e)return gone('door');openD2DFromProfile(e.session_id,id);setTimeout(()=>openD2DEntry(id),350);return;}
   if(kind==='session'){if(!allD2DSessions.some(x=>x.id===id))return gone('session');openD2DFromProfile(id,null);return;}
@@ -3611,6 +3642,7 @@ async function detect1b1(){
   try{const{error}=await sb.from('leads').select('discount_type,discount_value,discount_reason').limit(1);discCols=!error;}catch(e){discCols=false;}
   document.querySelectorAll('.disc-only').forEach(el=>el.style.display=discCols?'':'none');
   document.querySelectorAll('.p1b1-only').forEach(el=>el.style.display=has1b1?'':'none');
+  document.querySelectorAll('.p21-only').forEach(el=>el.style.display=hasCustomers?'':'none');
   const ab=document.getElementById('assign-owners-btn');if(ab)ab.style.display=has1b1?'':'none';
   const fo=document.getElementById('f-owner');if(fo)fo.style.display=has1b1?'':'none';
 }
@@ -3658,7 +3690,8 @@ function customerAutoTag(c){
 function custTagBadge(t){const col={New:['var(--blue-light)','var(--blue-600)'],Repeat:['var(--green-light)','var(--green-600)'],Recurring:['var(--teal-50)','var(--teal-700)'],Lapsed:['var(--amber-light)','#7a4a0c']}[t]||['var(--border)','var(--ink-2)'];
   return t?`<span style="font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600;background:${col[0]};color:${col[1]};margin-left:6px;">${t}</span>`:'';}
 async function setCustomerTag(key,tag){
-  const c=getCustomerProfiles().find(x=>x.key===key);if(!c)return;
+  const c=getCustomerProfiles({prospects:true}).find(x=>x.key===key);if(!c)return;
+  if(hasCustomers&&c.cust){const{error:ce}=await sb.from('customers').update({tag_override:tag||null,updated_at:new Date().toISOString()}).eq('id',c.cust.id);if(ce){alert('Could not change the tag: '+ce.message);return;}c.cust.tag_override=tag||null;}
   const ids=c.jobs.map(j=>j.id);
   const{error}=await sb.from('leads').update({customer_tag_override:tag||null}).in('id',ids);
   if(error){alert('Could not change the tag: '+error.message);return;}
@@ -4564,7 +4597,7 @@ function openAddLead(){
   document.getElementById('f-sched-duration').value='';
   populateReferrerDropdown('');
   populateLeadAccountSelect('');
-  fill1b1LeadForm(null);
+  fill1b1LeadForm(null);fillLeadCustomer(null);
   openModal('lead');
 }
 
@@ -4606,7 +4639,7 @@ function editLeadModal(lead){
   if(ptEl){ptEl.value=lead.property_type||'Residential';toggleCommercialFields();}
   const bnEl=document.getElementById('f-business-name');if(bnEl)bnEl.value=lead.business_name||'';
   try{const contacts=lead.contacts?JSON.parse(lead.contacts):[];setLeadContacts(contacts);}catch(e){setLeadContacts([]);}
-  fill1b1LeadForm(lead);
+  fill1b1LeadForm(lead);fillLeadCustomer(lead);
   calcProfit();openModal('lead');
 }
 
@@ -5086,7 +5119,15 @@ async function saveLead(){
     lead.followup_date=document.getElementById('f-followup').value||null;
     lead.lead_reasons=[document.getElementById('f-lr-future').checked?'Future date':'',document.getElementById('f-lr-reach').checked?'Will reach back out to us':''].filter(Boolean).join(', ')||null;
   }
-  try{const saved=await upsertLead(lead);const idx=allLeads.findIndex(l=>l.id===id);if(idx>-1)allLeads[idx]=saved;else allLeads.unshift(saved);d2dAutoLink();await consumePendingCommLink('lead',saved.id);closeModal('lead');refreshAll();}
+  const custPick=hasCustomers?document.getElementById('f-customer-id').value:'',custOrig=hasCustomers?document.getElementById('f-customer-orig').value:'';
+  if(hasCustomers&&!existingLead&&custPick&&custPick!=='__new')lead.customer_id=custPick;
+  try{let saved=await upsertLead(lead);
+    if(hasCustomers&&existingLead&&custPick&&custPick!==custOrig){
+      const r=custPick==='__new'?await sb.rpc('ppp_customer_split',{p_job:id}):await sb.rpc('ppp_customer_move_job',{p_job:id,p_customer:custPick});
+      if(r.error)alert('Saved, but the customer could not be changed: '+r.error.message);
+      else{saved={...saved,customer_id:r.data};await loadCustomers();}
+    }
+    const idx=allLeads.findIndex(l=>l.id===id);if(idx>-1)allLeads[idx]=saved;else allLeads.unshift(saved);d2dAutoLink();await consumePendingCommLink('lead',saved.id);closeModal('lead');refreshAll();}
   catch(e){alert('Save failed: '+e.message);}
   btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i> Save lead';
 }
@@ -6002,7 +6043,7 @@ function renderLeads(){
   // Map keeps the sorted order (a plain object would re-sort phone-number keys like 2032162738 numerically)
   const groups=new Map();
   data.forEach(l=>{
-    const key=l.phone?l.phone.replace(/\D/g,''):(`${l.first_name||''}${l.last_name||''}`.trim()?`${l.first_name}_${l.last_name}`:'id_'+l.id);
+    const key=(hasCustomers&&l.customer_id)?'c_'+l.customer_id:(l.phone?l.phone.replace(/\D/g,''):(`${l.first_name||''}${l.last_name||''}`.trim()?`${l.first_name}_${l.last_name}`:'id_'+l.id));
     if(!groups.has(key)) groups.set(key,{leads:[],key});
     groups.get(key).leads.push(l);
   });
@@ -7907,8 +7948,173 @@ function sendFollowupText(){
   if(btn) btn.innerHTML='<i class="ti ti-check"></i> Follow-up sent';
 }
 
+
+// ── Phase 2-1: customers table ──────────────────────────────────────────────
+let allCustomers=[],hasCustomers=false,custReviews=[],custLog=[],_custById=new Map();
+function custById(id){return id?_custById.get(id)||null:null;}
+async function loadCustomers(){
+  try{
+    const{data,error}=await sb.from('customers').select('*');
+    if(error){hasCustomers=false;allCustomers=[];}
+    else{hasCustomers=true;allCustomers=data||[];}
+  }catch(e){hasCustomers=false;allCustomers=[];}
+  _custById=new Map(allCustomers.map(c=>[c.id,c]));
+  document.querySelectorAll('.p21-only').forEach(el=>el.style.display=hasCustomers?'':'none');
+}
+function getCustomerProfilesTable(opts){
+  const byC=new Map();
+  allCustomers.forEach(cu=>byC.set(cu.id,{key:cu.id,cust:cu,first_name:cu.first_name,last_name:cu.last_name,business_name:cu.business_name,phone:cu.phone,email:cu.email,address:cu.address,
+    jobs:[],allJobs:[],totalRevenue:0,lastJob:'',tagOverride:cu.tag_override||null}));
+  allLeads.forEach(l=>{
+    let p=l.customer_id?byC.get(l.customer_id):null;
+    if(!p){const k='lead_'+l.id;p={key:k,cust:null,first_name:l.first_name,last_name:l.last_name,business_name:l.business_name,phone:l.phone,email:l.email,address:l.address,jobs:[],allJobs:[],totalRevenue:0,lastJob:'',tagOverride:l.customer_tag_override||null};byC.set(k,p);}
+    p.allJobs.push(l);
+    if(l.status==='Completed'){p.jobs.push(l);p.totalRevenue+=(+l.revenue||0);if(!p.lastJob||(l.job_date||'')>p.lastJob)p.lastJob=l.job_date||'';}
+  });
+  let out=[...byC.values()].filter(p=>p.allJobs.length||p.cust);
+  if(!opts.prospects)out=out.filter(p=>p.jobs.length);
+  out.forEach(c=>{c.prospect=!c.jobs.length;c.tag=c.prospect?'':(c.tagOverride||customerAutoTag(c));});
+  return out.sort((a,b)=>b.jobs.length-a.jobs.length||(b.allJobs.length-a.allJobs.length));
+}
+function custLabel(cu){if(!cu)return'';const n=dispName(cu);const bits=[cu.phone,cu.email,String(cu.address||'').split(',')[0]].filter(Boolean);return`${esc(n)}${bits.length?` <span style="color:var(--ink-3);font-size:12px;">· ${esc(bits.join(' · '))}</span>`:''}`;}
+function setLeadCustomer(id){const f=document.getElementById('f-customer-id');if(!f)return;f.value=id||'';const cu=custById(id);
+  document.getElementById('f-customer-label').innerHTML=id==='__new'?'<b>New customer</b> <span style="color:var(--ink-3);font-size:12px;">· made from this job\'s contact when you save</span>':cu?custLabel(cu):'<b>Automatic</b> <span style="color:var(--ink-3);font-size:12px;">· matched by phone or email when you save</span>';}
+function fillLeadCustomer(lead){if(!hasCustomers)return;document.getElementById('f-customer-orig').value=lead&&lead.customer_id||'';setLeadCustomer(lead&&lead.customer_id||'');}
+function custExtraInfo(c){
+  if(!hasCustomers||!c.cust)return'';
+  const mf=Array.isArray(c.cust.merged_from)?c.cust.merged_from:[];
+  const open=(c.allJobs||[]).filter(j=>j.status!=='Completed'&&j.status!=='Lost').length;
+  return`${c.prospect?`<div class="record-field"><div class="lbl">Status</div><div class="val">Prospect · ${open} open job${open===1?'':'s'}, none completed yet</div></div>`:''}
+    ${c.cust.business_name?`<div class="record-field"><div class="lbl">Business</div><div class="val">${esc(c.cust.business_name)}</div></div>`:''}
+    ${mf.length?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">Merged into this customer</div><div class="val" style="font-size:12px;">${mf.map(m=>esc([m.name||'(no name)',m.phone,m.email].filter(Boolean).join(' · '))+(m.at?` <span style="color:var(--ink-3);">(${fmtShortDate(m.at)})</span>`:'')).join('<br>')}</div></div>`:''}`;
+}
+function renderCustomerJobsAll(){
+  const c=getCustomerProfiles({prospects:true}).find(p=>p.key===viewingCustomerKey);if(!c)return;
+  const jobs=(c.allJobs||c.jobs).slice().sort((a,b)=>String(b.job_date||b.sched_date||b.created_at||'').localeCompare(String(a.job_date||a.sched_date||a.created_at||'')));
+  const many=jobs.length>1;
+  document.getElementById('cust-tab-jobs').innerHTML=`
+    <div style="font-size:13px;font-weight:600;margin-bottom:12px;">All jobs (${jobs.length}) · ${c.jobs.length} completed</div>
+    ${jobs.map(l=>{const done=l.status==='Completed';const p=done?profit(l):0;const m=done?margin(l):0;
+      return`<div style="border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div style="min-width:0;"><div style="font-weight:600;font-size:14px;">${esc(l.service||'—')} <span class="badge" style="font-size:11px;">${esc(l.status||'')}</span></div>
+            <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">${esc(done?(l.job_date||'—'):(l.sched_date?'Scheduled '+l.sched_date:'Added '+fmtShortDate(l.created_at)))}${l.address?' · '+esc(String(l.address).split(',')[0]):''}${l.completed_by?' · '+esc(l.completed_by):''}</div></div>
+          <div style="text-align:right;white-space:nowrap;">${done?`<div style="font-weight:600;color:var(--green-600);">${$m(l.revenue)}</div>${l.revenue?`<div style="font-size:11px;color:var(--ink-3);">Profit: ${$m(p)} (${pct(m)})</div>`:''}`:(l.quote?`<div style="font-size:12px;color:var(--ink-3);">Quote ${$m(l.quote)}</div>`:'')}</div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="closeModal('view-customer');viewLead('${l.id}')"><i class="ti ti-eye"></i> Open</button>
+          <button class="btn btn-sm" onclick="openCustPicker('move','${l.id}')"><i class="ti ti-arrow-right"></i> Move to another customer</button>
+          ${many?`<button class="btn btn-sm" onclick="custSplitJob('${l.id}')"><i class="ti ti-arrows-split"></i> Split into a new customer</button>`:''}
+        </div>
+      </div>`;}).join('')||'<div class="empty">No jobs.</div>'}`;
+}
+// Picker: mode 'lead' (job form), 'move' (arg = job id), 'merge' (arg = customer id to keep)
+let _cpMode='',_cpArg='';
+function openCustPicker(mode,arg){
+  _cpMode=mode;_cpArg=arg||'';
+  document.getElementById('cp-title').textContent=mode==='merge'?'Merge another customer into this one':mode==='move'?'Move this job to…':'Customer for this job';
+  document.getElementById('cp-help').textContent=mode==='merge'?'Pick the duplicate. Its jobs move here and it disappears; blank details here are filled from it.':mode==='move'?'The job moves to the customer you pick. A customer left with no jobs is removed.':'Pick an existing customer, or leave it on Automatic.';
+  document.getElementById('cp-search').value='';renderCustPicker();openModal('cust-picker');
+  setTimeout(()=>{try{document.getElementById('cp-search').focus();}catch(e){}},50);
+}
+function renderCustPicker(){
+  const q=(document.getElementById('cp-search').value||'').toLowerCase().trim();
+  const job=_cpMode==='move'?allLeads.find(l=>l.id===_cpArg):null;
+  const skip=_cpMode==='merge'?_cpArg:(job?job.customer_id:'');
+  const ps=getCustomerProfiles({prospects:true}).filter(p=>p.cust&&p.key!==skip).filter(p=>!q||`${dispName(p)} ${p.phone||''} ${p.email||''} ${p.address||''} ${p.business_name||''}`.toLowerCase().includes(q)).slice(0,60);
+  const row=(click,title,sub)=>`<div onclick="${click}" style="padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;" onmouseover="this.style.background='var(--teal-50)'" onmouseout="this.style.background=''"><div style="font-weight:500;font-size:13px;">${title}</div><div style="font-size:12px;color:var(--ink-3);margin-top:2px;">${sub}</div></div>`;
+  let h='';
+  if(_cpMode==='lead'){h+=row(`pickCust('')`,'<b>Automatic</b>','Matched by phone or email when saved; otherwise a new customer');h+=row(`pickCust('__new')`,'<b>New customer</b>',"Start a separate customer from this job's contact");}
+  h+=ps.map(p=>row(`pickCust('${p.key}')`,esc(dispName(p))+(p.prospect?' <span style="font-size:11px;color:var(--ink-3);">prospect</span>':''),esc([p.phone,p.email,String(p.address||'').split(',')[0]].filter(Boolean).join(' · '))+` · ${p.allJobs.length} job${p.allJobs.length===1?'':'s'}`)).join('');
+  document.getElementById('cp-results').innerHTML=h||'<div style="padding:20px;text-align:center;color:var(--ink-3);font-size:13px;">No customers found.</div>';
+}
+async function pickCust(id){
+  if(_cpMode==='lead'){setLeadCustomer(id);closeModal('cust-picker');return;}
+  if(_cpMode==='move'){
+    const cu=custById(id);if(!confirm(`Move this job to ${dispName(cu)}?`))return;
+    const{error}=await sb.rpc('ppp_customer_move_job',{p_job:_cpArg,p_customer:id});if(error){alert('Move failed: '+error.message);return;}
+    const l=allLeads.find(x=>x.id===_cpArg);if(l)l.customer_id=id;await loadCustomers();closeModal('cust-picker');renderCustomers();
+    const still=getCustomerProfiles({prospects:true}).some(p=>p.key===viewingCustomerKey);viewCustomer(still?viewingCustomerKey:id);if(still)switchCustTab('jobs',document.querySelectorAll('#modal-view-customer .modal-tab')[1]);
+    outToast('Job moved.');return;
+  }
+  if(_cpMode==='merge')return custMerge(_cpArg,id,true);
+}
+async function custMerge(keep,drop,ask){
+  const k=custById(keep),d=custById(drop);if(!k||!d)return;
+  if(ask&&!confirm(`Merge "${dispName(d)}" into "${dispName(k)}"?\n\nAll of ${dispName(d)}'s jobs move to ${dispName(k)} and the duplicate is removed. This is logged.`))return;
+  const{error}=await sb.rpc('ppp_customer_merge',{p_keep:keep,p_drop:drop});if(error){alert('Merge failed: '+error.message);return false;}
+  allLeads.forEach(l=>{if(l.customer_id===drop)l.customer_id=keep;});
+  await loadCustomers();await loadCustReviews();closeModal('cust-picker');renderCustomers();
+  if(document.getElementById('modal-view-customer').classList.contains('open')||_cpMode==='merge')viewCustomer(keep);
+  outToast('Merged. Re-freeze the customer history when you finish merging (Customers tab).');return true;
+}
+async function custSplitJob(jobId){
+  if(!confirm('Split this job off into a new customer of its own?\n\nThe two will be marked as different people so they are not suggested as duplicates again.'))return;
+  const{data,error}=await sb.rpc('ppp_customer_split',{p_job:jobId});if(error){alert('Split failed: '+error.message);return;}
+  const l=allLeads.find(x=>x.id===jobId);if(l)l.customer_id=data;await loadCustomers();renderCustomers();viewCustomer(viewingCustomerKey);
+  switchCustTab('jobs',document.querySelectorAll('#modal-view-customer .modal-tab')[1]);outToast('Split into a new customer.');
+}
+// Review list + history re-freeze
+async function loadCustReviews(scan){
+  if(!hasCustomers)return;
+  if(scan){try{await sb.rpc('ppp_customer_review_scan',{p_customer:null});}catch(e){}}
+  const r=await sb.from('customer_review').select('*').eq('status','open');custReviews=r.error?[]:(r.data||[]);
+  const g=await sb.from('customer_log').select('kind,at,detail').order('at',{ascending:false}).limit(200);custLog=g.error?[]:(g.data||[]);
+}
+let _custRevLoaded=false;
+function renderCustP21Banner(){
+  const el=document.getElementById('cust-p21-banner');if(!el)return;
+  if(!_custRevLoaded){_custRevLoaded=true;el.innerHTML='';loadCustReviews(true).then(()=>renderCustP21Banner());return;}
+  const n=custReviews.filter(r=>custById(r.customer_a)&&custById(r.customer_b)).length;
+  const lastRf=custLog.find(x=>x.kind==='refreeze');
+  const since=custLog.filter(x=>['merge','split','move'].includes(x.kind)&&(!lastRf||x.at>lastRf.at)).length;
+  let h='';
+  if(n)h+=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--amber-light);border-radius:var(--r-sm);padding:10px 14px;margin-bottom:10px;font-size:13px;"><i class="ti ti-users-group"></i><div style="flex:1 1 220px;"><b>${n} possible duplicate customer${n===1?'':'s'}</b> to review (shared business email, same phone at a different address, same Account or same address).</div><button class="btn btn-sm btn-primary" onclick="openCustReview()">Review</button></div>`;
+  if(since)h+=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--teal-50);border-radius:var(--r-sm);padding:10px 14px;margin-bottom:10px;font-size:13px;"><i class="ti ti-history"></i><div style="flex:1 1 220px;">${since} customer change${since===1?'':'s'} (merge, split or move) since the customer KPI history was last re-frozen${lastRf?' on '+fmtShortDate(lastRf.at):''}. When you finish reviewing, re-freeze so past new / repeat / served counts use the same grouping.</div><button class="btn btn-sm" onclick="custRefreezeHistory()">Re-freeze customer history</button></div>`;
+  el.innerHTML=h;
+}
+function openCustReview(){renderCustReview();openModal('cust-review');}
+function custCard(cu){
+  const p=getCustomerProfiles({prospects:true}).find(x=>x.key===cu.id)||{allJobs:[],jobs:[]};
+  const st=p.allJobs.map(j=>j.status).reduce((o,s)=>{o[s]=(o[s]||0)+1;return o;},{});
+  return`<div style="flex:1 1 240px;min-width:0;border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;font-size:13px;">
+    <div style="font-weight:600;">${esc(dispName(cu))}</div>
+    <div style="font-size:12px;color:var(--ink-2);margin-top:4px;line-height:1.6;">${esc(cu.phone||'no phone')}<br>${esc(cu.email||'no email')}<br>${esc(cu.address||'no address')}</div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:4px;">${p.allJobs.length} job${p.allJobs.length===1?'':'s'}: ${Object.entries(st).map(([k,v])=>v+' '+k).join(', ')||'none'}</div>
+    <button class="btn btn-sm" style="margin-top:6px;" onclick="closeModal('cust-review');viewCustomer('${cu.id}')"><i class="ti ti-eye"></i> Open</button></div>`;
+}
+function renderCustReview(){
+  const rs=custReviews.filter(r=>custById(r.customer_a)&&custById(r.customer_b));
+  document.getElementById('cr-body').innerHTML=rs.length?rs.map(r=>{
+    const a=custById(r.customer_a),b=custById(r.customer_b);
+    const pa=getCustomerProfiles({prospects:true}).find(x=>x.key===a.id),pb=getCustomerProfiles({prospects:true}).find(x=>x.key===b.id);
+    const na=pa?pa.allJobs.length:0,nb=pb?pb.allJobs.length:0;const keepA=na>nb||(na===nb&&String(a.created_at||'')<=String(b.created_at||''));
+    const keep=keepA?a:b,drop=keepA?b:a;
+    return`<div style="border:1px solid var(--border-md);border-radius:var(--r-md,10px);padding:12px;margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:600;color:#7a4a0c;margin-bottom:8px;">${(r.reasons||[]).map(esc).join(' · ')}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">${custCard(a)}${custCard(b)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button class="btn btn-sm btn-primary" onclick="custReviewMerge('${keep.id}','${drop.id}')"><i class="ti ti-arrows-join"></i> Same customer: merge into ${esc(dispName(keep))}</button>
+        <button class="btn btn-sm" onclick="custReviewApart('${r.id}')"><i class="ti ti-x"></i> Different customers</button>
+      </div></div>`;}).join(''):'<div class="empty" style="padding:24px;text-align:center;color:var(--ink-3);">Nothing left to review.</div>';
+}
+async function custReviewMerge(keep,drop){if(await custMerge(keep,drop,false)!==false){closeModal('view-customer');renderCustReview();}}
+async function custReviewApart(id){
+  const{error}=await sb.from('customer_review').update({status:'kept_apart',decided_by:currentUser?.email||null,decided_at:new Date().toISOString()}).eq('id',id);
+  if(error){alert('Could not save: '+error.message);return;}
+  custReviews=custReviews.filter(r=>r.id!==id);renderCustReview();renderCustP21Banner();
+}
+async function custRefreezeHistory(){
+  if(!confirm('Re-freeze the customer KPI history?\n\nPast periods of Customers served, New customers, Repeat customers, Repeat customer revenue and Customer retention are recalculated with today\'s customer grouping. Every change is logged (old → new).'))return;
+  const{data,error}=await sb.rpc('ppp_customer_history_refreeze',{p_note:'Re-frozen after customer merges/splits (Customers tab)'});
+  if(error){alert('Re-freeze failed: '+error.message);return;}
+  await loadCustReviews(false);renderCustP21Banner();try{if(typeof gLoaded!=='undefined'&&gLoaded)loadGoals(false);}catch(e){}
+  outToast(`Re-frozen: ${data&&data.periods||0} periods checked, ${data&&data.rows_changed||0} numbers changed (logged).`);
+}
+
 // ── Customers ──────────────────────────────────────────────────────────────
-function getCustomerProfiles(){
+function getCustomerProfiles(opts){
+  if(hasCustomers)return getCustomerProfilesTable(opts||{});
   // Group completed leads by phone number (primary key) or name
   const profiles={};
   allLeads.filter(l=>l.status==='Completed').forEach(l=>{
@@ -7932,7 +8138,9 @@ function getCustomerProfiles(){
 function renderCustomers(){
   const search=(document.getElementById('cust-search')?.value||'').toLowerCase();
   const fTag=document.getElementById('cust-tag')?.value||'';
-  const profiles=getCustomerProfiles().filter(c=>{
+  const showPros=hasCustomers&&!!document.getElementById('cust-prospects')?.checked;
+  if(hasCustomers)renderCustP21Banner();
+  const profiles=getCustomerProfiles({prospects:showPros}).filter(c=>{
     if(fTag&&c.tag!==fTag)return false;
     const t=`${dispName(c)} ${c.phone||''} ${c.address||''} ${c.email||''}`.toLowerCase();
     return !search||t.includes(search);
@@ -7952,7 +8160,7 @@ function renderCustomers(){
       <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;">${multi?`${uniqueAddresses.length} properties`:c.address}</td>
       <td>${c.phone||'—'}</td>
       <td style="font-size:12px;">${c.email||'—'}</td>
-      <td style="font-weight:600;color:var(--teal-500);">${c.jobs.length}</td>
+      <td style="font-weight:600;color:var(--teal-500);">${c.jobs.length}${c.allJobs&&c.allJobs.length>c.jobs.length?`<div style="font-size:11px;font-weight:400;color:var(--ink-3);">+${c.allJobs.length-c.jobs.length} open</div>`:''}</td>
       <td style="font-weight:500;">${$m(c.totalRevenue)}</td>
       <td>${c.lastJob||'—'}</td>
       <td><button class="btn btn-sm" onclick="event.stopPropagation();viewCustomer('${c.key}')"><i class="ti ti-eye"></i></button></td>
@@ -7968,7 +8176,7 @@ function renderCustomers(){
           <td colspan="3"><button class="btn btn-sm" onclick="event.stopPropagation();viewLead('${lastJob?.id}')"><i class="ti ti-eye"></i> Open</button></td>
         </tr>`;
       }).join(''):''}`;
-  }).join(''):'<tr><td colspan="8" style="text-align:center;color:var(--ink-3);padding:30px;">No customers yet. Completed jobs will appear here automatically.</td></tr>';
+  }).join(''):`<tr><td colspan="8" style="text-align:center;color:var(--ink-3);padding:30px;">${showPros?'No customers match.':'No customers yet. Completed jobs will appear here automatically.'}</td></tr>`;
 }
 
 function toggleCustGroup(id){
@@ -7980,7 +8188,7 @@ function toggleCustGroup(id){
 let viewingCustomerKey=null;
 
 function viewCustomer(key){
-  const profiles=getCustomerProfiles();
+  const profiles=getCustomerProfiles({prospects:true});
   const c=profiles.find(p=>p.key===key); if(!c) return;
   viewingCustomerKey=key;
   document.getElementById('view-cust-title').textContent=`${dispName(c)}`;
@@ -7997,6 +8205,7 @@ function viewCustomer(key){
         <div class="record-field"><div class="lbl">Phone</div><div class="val">${c.phone||'—'}</div></div>
         <div class="record-field"><div class="lbl">Email</div><div class="val">${c.email||'—'}</div></div>
         <div class="record-field"><div class="lbl">Address</div><div class="val">${c.address||'—'}</div></div>
+        ${custExtraInfo(c)}
         ${has1b1?`<div class="record-field"><div class="lbl">Customer tag</div><div class="val">${custTagBadge(c.tag)}<select onchange="setCustomerTag(viewingCustomerKey,this.value)" style="margin-left:8px;font-size:12px;padding:4px 6px;border:1px solid var(--border-md);border-radius:var(--r-sm);font-family:var(--font);"><option value="" ${c.tagOverride?'':'selected'}>Automatic (${customerAutoTag(c)})</option>${['New','Repeat','Recurring','Lapsed'].map(t=>`<option ${c.tagOverride===t?'selected':''}>${t}</option>`).join('')}</select></div></div>`:''}
         ${(()=>{const d=d2dDoorsForLeads(c.jobs.map(j=>j.id));return d.length?`<div class="record-field" style="grid-column:1/-1;"><div class="lbl">Door-to-door history</div><div class="val">${d2dDoorLinks(d)}</div></div>`:'';})()}
       </div>
@@ -8016,6 +8225,7 @@ function viewCustomer(key){
     openAddLeadForCustomer(c);
   };
   document.getElementById('cust-edit-btn').onclick=()=>openEditCustomer(c);
+  const mb=document.getElementById('cust-merge-btn');if(mb){mb.style.display=hasCustomers&&c.cust?'':'none';mb.onclick=()=>openCustPicker('merge',c.key);}
   openModal('view-customer');
 }
 
@@ -8030,6 +8240,7 @@ function switchCustTab(tab,el){
 }
 
 function renderCustomerJobHistory(){
+  if(hasCustomers)return renderCustomerJobsAll();
   const profiles=getCustomerProfiles();
   const c=profiles.find(p=>p.key===viewingCustomerKey); if(!c) return;
   const jobs=c.jobs.sort((a,b)=>(b.job_date||'').localeCompare(a.job_date||''));
@@ -8060,7 +8271,7 @@ function renderCustomerJobHistory(){
 }
 
 function renderCustomerComms(){
-  const profiles=getCustomerProfiles();
+  const profiles=getCustomerProfiles({prospects:true});
   const c=profiles.find(p=>p.key===viewingCustomerKey); if(!c) return;
   const leadIds=c.jobs.map(j=>j.id);
   const comms=commsForKeys(customerKeys(c));
@@ -8076,7 +8287,7 @@ function renderCustomerComms(){
 }
 
 function openAddCommForCustomer(key){
-  const profiles=getCustomerProfiles();
+  const profiles=getCustomerProfiles({prospects:true});
   const c=profiles.find(p=>p.key===key); if(!c) return;
   closeModal('view-customer');
   openAddComm();
@@ -8127,7 +8338,7 @@ function selectExistingCustomer(key){
   const c=profiles.find(p=>p.key===key); if(!c) return;
   closeModal('existing-customer');
   // Open add lead modal pre-filled with customer info
-  openAddLead();
+  openAddLead();setLeadCustomer(c.cust?c.cust.id:'');
   document.getElementById('f-first').value=c.first_name||'';
   document.getElementById('f-last').value=c.last_name||'';
   document.getElementById('f-phone').value=c.phone||'';
@@ -8159,12 +8370,16 @@ async function saveCustomerEdit(){
   if(!first){alert('First name is required.');return;}
 
   // Find all leads belonging to this customer and update them
-  const profiles=getCustomerProfiles();
+  const profiles=getCustomerProfiles({prospects:true});
   const c=profiles.find(p=>p.key===key); if(!c) return;
 
   try{
+    if(hasCustomers&&c.cust){
+      const cu={first_name:first,last_name:last,phone:phone||c.cust.phone,email:email||c.cust.email,address:addr||c.cust.address,updated_at:new Date().toISOString()};
+      const{error:ce}=await sb.from('customers').update(cu).eq('id',c.cust.id);if(ce)throw ce;Object.assign(c.cust,cu);
+    }
     // Update all jobs for this customer
-    for(const lead of c.jobs){
+    for(const lead of (c.allJobs||c.jobs)){
       const updated={...lead,
         first_name:first, last_name:last,
         phone:phone||lead.phone,
@@ -8178,7 +8393,7 @@ async function saveCustomerEdit(){
     }
     closeModal('edit-customer');
     // Refresh customer view with updated info
-    const updatedProfiles=getCustomerProfiles();
+    const updatedProfiles=getCustomerProfiles({prospects:true});
     const updatedCustomer=updatedProfiles.find(p=>p.key===key)||
       updatedProfiles.find(p=>p.first_name===first&&p.last_name===last);
     if(updatedCustomer) viewCustomer(updatedCustomer.key);
@@ -8187,7 +8402,7 @@ async function saveCustomerEdit(){
 }
 
 function openAddLeadForCustomer(c){
-  openAddLead();
+  openAddLead();setLeadCustomer(c&&c.cust?c.cust.id:'');
   document.getElementById('f-first').value=c.first_name||'';
   document.getElementById('f-last').value=c.last_name||'';
   document.getElementById('f-phone').value=c.phone||'';
@@ -8374,9 +8589,7 @@ function addMapMarker(lead,lat,lng){
     leafletMap.closePopup();
     marker.closeTooltip();
     if(lead.status==='Completed'){
-      const phone=lead.phone?lead.phone.replace(/\D/g,''):`${lead.first_name}_${lead.last_name}`;
-      const profiles=getCustomerProfiles();
-      const cust=profiles.find(p=>p.key===phone)||profiles.find(p=>p.first_name===lead.first_name&&p.last_name===lead.last_name);
+      const cust=getCustomerProfiles().find(p=>p.jobs.some(j=>j.id===lead.id));
       if(cust)viewCustomer(cust.key);else viewLead(lead.id);
     } else {viewLead(lead.id);}
   });
